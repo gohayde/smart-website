@@ -1,0 +1,12 @@
+{
+  "name": "gohayde",
+  "owner": { "name": "Hadi (GoHayde)" },
+  "plugins": [
+    {
+      "name": "smart-website",
+      "source": "./",
+      "description": "Premium local-business website workflow: research, reference or scratch or base template, scored fix loop, finish and handoff.",
+      "version": "0.1.0"
+    }
+  ]
+}
