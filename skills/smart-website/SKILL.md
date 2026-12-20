@@ -89,8 +89,6 @@ This is also how Hadi's eye improves: every round names what is off and why.
 ### 9. Handoff and template
 Show Hadi the final **look** (screens, not files). On his explicit yes: save the site as a template in `templates/<name>/` with a short note on what to swap. Then the handoff, under 250 words: what was built, what was assumed, and "Needs you" (only what tools cannot do: form notification email or WhatsApp number check, real photos, domain, publishing, professional review for regulated content). Add: "What this industry needed that this prompt did not cover." Final popup: What's next? Final pre-launch check (Recommended) / Design tweaks / Done.
 
-## Files
-
 ## Modules (the whole website process lives here)
 
 Each module is a detailed sub-process. Read the module when its phase starts. The modules are plain files (`MODULE.md`), not separate commands, so `/smart-website` is the one entry point.
