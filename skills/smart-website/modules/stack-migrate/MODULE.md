@@ -5,6 +5,8 @@ description: Convert/migrate an existing project (any stack — CRA, Vite+React,
 
 # Stack Migrate
 
+> In /smart-website mode, skip the OpenNext setup: check the site can be a static export; if it needs server features, stop and raise it as a scope decision.
+
 > **Where this fits:** part of `/smart-website`. Phase 6, only when an existing client site must move onto the standard stack before the rebuild. In workflow mode, skip section 5's OpenNext setup: check the site can be a static export and hand off to `setup-website-project`'s preview deploy. If it needs server features, stop and raise it as a scope decision.
 
 Converts a project to this target architecture:

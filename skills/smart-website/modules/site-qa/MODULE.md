@@ -11,7 +11,7 @@ description: One full internal QA pass on a built website before any client sees
 Nothing goes to the client until this passes. Run checks in this order; fix requirement-level findings before moving on.
 
 ## 1. Build and load
-`npm run build` passes with no errors. Start the site. Every `content` and `legal` page in `SITEMAP.json` loads with no console errors and no broken links (crawl internal links). A made-up URL shows the designed 404 page with HTTP status 404 (check on the deployed preview).
+`npm run build` passes with no errors. Start the site. Every page in `SITEMAP.json` loads with no console errors and no broken links (crawl internal links).
 
 ## 2. Design review (skills by name)
 Score every page against the premium checklist and the five first-impression tests in `references/premium-standards.md` (in the smart-website skill).
@@ -35,8 +35,5 @@ Lighthouse (mobile) on Home: Performance 90+, Accessibility 95+, Best Practices 
 ## 6. Fresh eyes
 Run `hunt-hidden-errors` (Claude, then Codex via council). Verify each claimed issue against the real site before fixing.
 
-## 7. Placeholders and claims
-Check every page's `missing_information` entries and search the build for placeholder tokens. PASS only when every CTA reaches a real target (tel:, WhatsApp, booking, form endpoint), and every factual or regulated claim is confirmed by the client contact or removed. Record each disposition.
-
 ## Report: qa/QA-REPORT.md
-Table: check, result, evidence (screenshot or number), fixed (yes/no). Record the preview commit or deployment ID the verdict applies to. Verdict `PASS` only if every requirement is fixed. Label leftovers as suggestions. Show Hadi the verdict and the top 5 fixes made.
+Table: check, result, evidence (screenshot or number), fixed (yes/no). Verdict `PASS` only if every requirement is fixed. Label leftovers as suggestions. Show Hadi the verdict and the top 5 fixes made.

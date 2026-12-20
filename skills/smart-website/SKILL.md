@@ -17,6 +17,8 @@ Read `references/stack-and-state.md` before phase 0. It holds the stack, file ch
 - **Hadi approves pictures only:** the hero options, the mock and the final look. Never ask him to approve files, JSON or code. Every gate is a hard stop: write `GATE: waiting for Hadi's yes`, wait, and record the exact version he approved. A yes for one version does not cover the next. Why: he cannot judge taste from files, and approvals tied to a version stop drift.
 - **Impeccable is the design boss.** Never run two builder skills on the same page; they pull in different directions. Taste skill gives the fact-based brief and, if needed, its finish gate. Hallmark's theme library is not used.
 - **One checker, once** (phase 8): Hallmark's `sloplint.mjs` if it runs on its own, else Taste's gate. Record the choice in `WORKFLOW.md`. Why: two checkers waste time and disagree.
+- **Sections come from the content, layout comes from the reference or base (locked 2026-12-20).** Start every page from the approved reference/base code and keep its section layouts: that is what makes the result as good as the inspiration. Do not invent layouts from scratch. For each block of `content/<slug>.json`, pick the section that fits it best and fill it; adapt item counts to the real items (7 services = 7 cards), delete sections with no content, add variants of existing sections where needed. Never pour content into a layout that does not fit.
+- **Precedence of locked decisions:** `SCOPE.md` controls what is built; `SITEMAP.json` controls pages and sections; the reference is the style shell, kept by default; `BRAND-KIT.md` sets colours and overrides any shell element it marks "change for this project"; mocks only guide sections the reference lacks. No later step overrides an earlier lock without a written change in the log.
 - **Never invent** reviews, ratings, prices, awards, credentials or guarantees. Mark any assumed fact on the page and in the handoff. Regulated trades (medical, legal, dental, financial): follow local ad rules (Dubai: DHA), no outcome claims, no unearned "specialist".
 - **Never publish.** Preview only. No deploy, DNS or go-live until Hadi says yes for that exact version.
 - **Banned fonts** unless the client has a written exception in `CONTEXT.md`: Inter, Geist, Poppins, Space Grotesk, Plus Jakarta Sans, Manrope, DM Sans, Outfit, Sora, Instrument Serif. Dr Ranen Rambrij has an exception: Instrument Serif + DM Sans.
@@ -55,7 +57,8 @@ Every finished site is saved as a template at the end (phase 9).
 ### 3. Look and backend (popups)
 - **A. Look and feel.** Make three real hero options A, B, C as quick static HTML pages rendered to screenshots with Chrome (not text sketches), using the business's trade, city, call to action and trust marks. Then ask: hero style (A, B, C or "match the reference", Recommended), light, dark or light with dark sections, overall style (clean and modern, bold, warm, premium serif). Hadi picks by looking. GATE.
 - **B. Backend and the one main action.** WhatsApp with the form answers prefilled in the chat (default, no server), GHL, or Digital Home. Contract and tests: `references/stack-and-state.md`.
-- **C. Only real gaps:** missing phone, address, hours, prices, photos, booking target.
+- **C. Feature ideas:** propose 2 to 4 interactive features that fit this trade and ask Hadi about each, then go through every row of `references/principles-library.md` one at a time with a recommendation. Record answers in `SITEMAP.json` `features`.
+- **D. Only real gaps:** missing phone, address, hours, prices, photos, booking target.
 
 ### 4. Plan the pages, then confirm
 Run `modules/sitemap-builder` (Home, one page per service, About, Contact, privacy, 404) and `modules/website-pass` (writes `content/<slug>.json` per page from the facts). Pick fonts and colors with `modules/brand-kit` rules (no banned fonts). Write `SCOPE.md` (pages, backend, main action, goals, what is out). Then one short summary (business facts, main keyword, sitemap, design choices and fonts, backend, gaps and how they are handled) and a popup: "Ready to build?" Go (Recommended) / Change something. After Go, no more questions except visual approvals.
@@ -63,7 +66,8 @@ Run `modules/sitemap-builder` (Home, one page per service, About, Contact, priva
 ### 5. Direction and mock (visual approval)
 1. `/impeccable init` (writes `PRODUCT.md`) then `/impeccable shape`. Pick the mode by what the visitor came to do: Persuade (leads and sales, usual for clinics and services), Experience (portfolio and showcase), Operate, Read. Use Persuade with Experience touches in the hero for local services.
 2. Pull the client's real photos and logo **first**. They are ground truth for the image prompts. Then brand kit on one page (`modules/brand-kit`; one blind council direction for fresh eyes), then image prompts (`modules/media-gen`), then mocks (`modules/design-mocks`: one per distinct layout: Home, service, About, Contact), via council to Codex. If the Codex seat is down, build static HTML mocks and say so.
-3. Show Hadi the **images only** (use `modules/reference-clone/scripts/sbs.mjs` to put the reference and mock side by side). GATE: wait for his explicit yes. Record the approved version in `WORKFLOW.md`.
+3. **Style sheet first:** before any page is built, show one style sheet picture of the re-branded look (fonts, colours, buttons in all states, cards, icons, form fields, hover and reveal animations). If he dislikes buttons or motion, fix them once here for every page.
+4. Show Hadi the **images only** (use `modules/reference-clone/scripts/sbs.mjs` to put the reference and mock side by side). GATE: wait for his explicit yes. Record the approved version in `WORKFLOW.md`.
 
 ### 6. Build
 Use `/impeccable design` with the right mode, the approved mock, `BREAKDOWN.md` or `DIRECTION-BRIEF.md`, the course rules, and the content files. Project setup, tokens, chrome and Cloudflare config come from `modules/setup-website-project` under the contract at its top. Build **all pages**, in layers, never mixed in one prompt: structure, motion, interaction, polish, performance. Build independent sections and service pages in parallel once tokens and chrome are locked. Write copy in ordinary words (taste-copywriting style). Wire the `lib/contact` adapter and its events. Stop and tell Hadi if a phase passes its time budget; do not loop.
@@ -115,6 +119,7 @@ Detailed sub-processes, read when their phase starts. They are plain files (`MOD
 ## Files
 
 - `references/stack-and-state.md`: stack, state, file chain, contact adapters, tools, time budgets, template export.
+- `references/principles-library.md`: open library of feature questions; Hadi adds new principles over time.
 - `references/base-templates.md`: base templates with content slots, the fast premium route.
 - `references/scoring-rubric.md`: anchored scores, Floor checks, loop exit.
 - `references/quality-gallery.md`: the bar for a 10.

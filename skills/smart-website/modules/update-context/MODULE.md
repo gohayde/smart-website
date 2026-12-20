@@ -5,6 +5,8 @@ description: Refresh a project's master context file so it reflects everything c
 
 # Update Context
 
+> It refreshes CONTEXT.md from WORKFLOW.md and reports discrepancies; it never advances WORKFLOW.md.
+
 > **Where this fits:** part of `/smart-website`. Any phase: run it when CONTEXT.md has drifted. It refreshes CONTEXT.md from WORKFLOW.md and reports discrepancies; it never advances WORKFLOW.md.
 
 ## Purpose

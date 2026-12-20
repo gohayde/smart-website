@@ -20,6 +20,8 @@ This skill's contract holds identically across every project it's run in — the
 
 **Workflow mode (inside `/smart-website` phases 5 and 6):** skip Steps 1 and 1.5's drop-folder and confirmation stops when onboarding already supplied photos or the slots are mock slots; use those directly and list any open choice at the phase gate. Skip the end-of-batch Gotcha question; the workflow's close step handles lessons.
 
+**Workflow mode (inside `client-website-workflow` phases 5 and 6):** skip Steps 1 and 1.5's drop-folder and confirmation stops when onboarding already supplied photos or the slots are mock slots; use those directly and list any open choice at the phase gate. Skip the end-of-batch Gotcha question; the workflow's close step handles lessons.
+
 ## Step 1 — Scan for gaps and open a request folder
 
 This skill's normal entry point is `setup-website-project`'s C1 Media stage, run after content is finalized (B4), when it's time to replace placeholder/stock imagery with real, on-brand media. It runs as an agent scanning the live, built site.
@@ -103,6 +105,8 @@ If the project's imagery needs are mixed (e.g. some slots want photoreal, others
 ## Step 4 — Generate one JSON prompt per image, one at a time with approval between each
 
 **Workflow mode exception:** inside `/smart-website` phases 5 and 6, write all prompt files for the phase in one batch (one file per asset, one shared brand brief), use the mock's destination path when no asset inventory exists yet, and review the batch at the phase's existing gate instead of stopping per image.
+
+**Workflow mode exception:** inside `client-website-workflow` phases 5 and 6, write all prompt files for the phase in one batch (one file per asset, one shared brand brief), use the mock's destination path when no asset inventory exists yet, and review the batch at the phase's existing gate instead of stopping per image.
 
 **This is a sequential, one-image-at-a-time loop, not a batch dump.** For each confirmed match from Step 1.5, in order: analyze that one photo (Step 2.6's diagnosis), write its JSON prompt, present it to the user, and explicitly wait for their approval/feedback before starting the next image. Do not generate all prompts in the batch and present them together — a wrong diagnosis or a missed defect on image 1 shouldn't propagate silently through images 2-10 before anyone catches it. If the user gives feedback on one image (wrong diagnosis, missed defect, wrong crop), revise that one prompt and re-confirm before moving on — don't fold the correction into later images without applying it to the one just discussed.
 

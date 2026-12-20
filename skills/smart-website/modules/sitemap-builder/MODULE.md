@@ -28,12 +28,12 @@ Input: the onboarding JSON and the package page limit {N} (legal pages and 404 d
 Return ONE JSON object, no prose, no emojis:
 {
   "business": {name, niche, location, primary_conversion, secondary_conversion},
-  "pages": [ { "slug" ("home" for /), "route" (e.g. "/", "/services/termite"), "kind" ("content" | "legal" | "fallback"), "counts_toward_cap" (true|false), "title", "goal" (one sentence),
+  "pages": [ { "slug", "title", "goal" (one sentence),
      "target_keyword" (local, e.g. "sports chiropractor Dubai"),
      "conversion_action",
      "sections": [ { "id", "type", "purpose", "content_source": "form" | "needs_client" | "we_write" } ] } ],
   "navigation": [labels in order], "footer_links": [...],
-  (legal pages and the 404 are entries in pages[] with kind "legal" or "fallback" and counts_toward_cap false; the 404 must return status 404),
+  "legal_pages": ["privacy-policy","terms","404"],
   "out_of_scope": [pages or features mentioned but not in the package],
   "missing_from_client": [facts, photos, logins still needed]
 }
@@ -44,8 +44,21 @@ reviews or years in business. Regulated niches (medical, legal, finance): flag c
 that need a license or ad permit.
 ```
 
+## Feature questions
+One page per service, always (never combine services). Also come up with 2 to 4 interactive feature ideas that fit this niche and ask Hadi about each (button popup, recommendation first).
+
+Before finalizing, read `references/principles-library.md` (open library, grows over time) and ask Hadi every row, one at a time. Store the answers in `SITEMAP.json` under `features` and adjust pages to match (for example one page per treatment).
+
 ## Steps
 1. Read `docs/onboarding.json` and `SCOPE.md` (page limit).
 2. Run the prompt, save `SITEMAP.json`.
 3. Check: page count within scope, every service has a home, no invented facts, every page has a conversion action, regulated-claim flags noted.
 4. Show Hadi a 10-line summary (pages, nav, what's out of scope, what's missing). Ask: "Approve this sitemap?" Lock it in `WORKFLOW.md` on yes.
+
+## One flow: pages, then sections, then content
+Sitemap and content are one flow with two approvals.
+1. **Pages:** list the pages (one page per service or per condition with its treatment, always).
+2. **Sections per page:** for each page, list its sections with the real number of items. These are what gets built. They are never copied from the reference. Hadi approves pages and sections together.
+3. **Content per section:** run `website-pass` for each page so every section has its real text in `content/<slug>.json` (one JSON block = one section).
+Clinics: one page per condition that also covers its treatment, with a booking button on the same page.
+At build time each block is mapped to the best-fitting section of the approved reference or base template, never poured into a layout that does not fit.

@@ -13,6 +13,9 @@ The one design decision the client signs. Everything after it is built inside it
 ## Inputs
 `docs/onboarding.json` (existing colors, logo, likes and dislikes, competitors), `SITEMAP.json`, real logo files, and Hadi's private reference (used only to steer choices, never shown or named to the client).
 
+## Brand kit visuals come from ChatGPT images (Hadi's rule, 2026-12-20)
+The brand kit's visuals (mood board, icon set, image direction, sample photos, texture and hero imagery) are generated with ChatGPT images through the council hand-off to Codex on Hadi's PC. Write the prompts with `media-gen`, send them in one batch, and have Claude check every output for brand fit, consistency (same style across the set) and no text errors before it goes on the kit page. The HTML kit page (colours, type, buttons) is still built by us; the generated images fill it. This stage starts only after Hadi has approved the clone.
+
 ## Two ways to make a brand kit
 
 **A. Reference-led (default when Hadi gave a reference).** Do NOT invent new type, buttons or layout. The brand kit is the reference's style with the client's colors:

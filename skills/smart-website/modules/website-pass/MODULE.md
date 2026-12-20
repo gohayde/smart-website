@@ -39,9 +39,9 @@ Before deciding structure, check whether an existing homepage/project is availab
 
 ## Per-page mode (inside /smart-website)
 
-When `SITEMAP.json` and `docs/onboarding.json` exist in the project, run in per-page mode. Per-page mode overrides the Workflow intake steps and Existing Layout Adaptation below (no paste request, no keep-or-replace question):
+When `SITEMAP.json` and `docs/onboarding.json` exist in the project, run in per-page mode instead of the paste-first intake:
 
-- **Input:** the approved `SITEMAP.json` plus one page slug (homepage first). Read facts from `docs/onboarding.json` first; do not ask for anything the form already holds. Missing facts are collected once for the whole site, before the first page, in one message.
+- **Input:** the approved `SITEMAP.json` plus one page slug (homepage first). Read facts from `docs/onboarding.json` first; do not ask for anything the form already holds. Ask only for what is still missing, in one message.
 - **Structure is fixed:** write only that page's sections, in the sitemap's order, with the sitemap's section ids. Do not add or drop sections; suggest changes to Hadi separately.
 - **Tighter copy:** headlines max 8 words, subheads max 20 words, paragraphs max 40 words, max 3 bullets per card, one primary CTA per section. Local niches read on phones: shorter wins.
 - **Shared parts once:** navigation, footer and `seo_content.structured_data` for the business live in the homepage JSON; inner pages reference them and add only their own page SEO (title, meta, target keyword from the sitemap, FAQ schema where relevant).
