@@ -40,7 +40,7 @@ Confirm web search and Firecrawl, Chrome control, Node, Impeccable and Taste ski
 Every finished site is saved as a template in `templates/` at the end (phase 9).
 
 ### 2. Facts and reference (silent research)
-**Info block (fill what you know, blank is fine; anything blank is researched, never asked):** business name as branded, industry, client website, Google Business Profile link, phone, full address, primary city, owner first name, Google rating, total review count, brand color hex, services (or "research"), anything to say or avoid. Do not ask mid-run. State all assumptions once, in the handoff.
+**Info block (fill what you know, blank is fine; anything blank is researched, never asked):** business name as branded, industry, client website, Google Business Profile link, phone, full address, primary city, owner first name, Google rating, total review count, brand color hex, services (or "research"), anything to say or avoid. Ask the info block **one question at a time** (Hadi does not mind many questions, he wants them one by one). If he skips or leaves one blank, research it. Do not ask again mid-build. State all assumptions once, in the handoff.
 **Always make a light tint of the brand color (about 7% alpha) for soft backgrounds.**
 **Reference button question:** "Do you have a reference?" Yes, I have an image or link (Recommended when he has one) / No, create from scratch / Show me options from the best competitors.
 - **Reference lane:** as below.
