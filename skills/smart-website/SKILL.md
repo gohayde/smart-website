@@ -106,7 +106,7 @@ Detailed sub-processes, read when their phase starts. They are plain files (`MOD
 | 5 | `modules/brand-kit` | Colors, fonts, radius, buttons, icons; `sheet.mjs` icon contact sheet |
 | 5 | `modules/design-mocks`, `design-variant-images` | Page mocks, alternative section directions |
 | 5, 6 | `modules/media-gen` | Image and video prompts for the project |
-| 6 | `modules/setup-website-project` | Scaffold, tokens, chrome, contact adapter, Cloudflare config |
+| 6 | `modules/setup-website-project` | Scaffold, tokens, chrome, contact adapter, Cloudflare config (compact; old long version is `LEGACY-FULL.md`) |
 | 6 | `modules/stack-migrate` | Move an existing project onto the standard stack |
 | 8 | `modules/site-qa`, `hunt-hidden-errors` | The single QA pass and the deep error hunt |
 | 8 | `modules/launch-site` | SEO and AEO, analytics, preview checks (website parts only) |
@@ -117,6 +117,6 @@ Detailed sub-processes, read when their phase starts. They are plain files (`MOD
 - `references/stack-and-state.md`: stack, state, file chain, contact adapters, tools, time budgets, template export.
 - `references/scoring-rubric.md`: anchored scores, Floor checks, loop exit.
 - `references/quality-gallery.md`: the bar for a 10.
-- `references/course-design-rules.md`: design rules from the Zera Studio course (still growing).
+- `references/course-design-rules.md`: design rules from the Zera Studio course.
 - `references/premium-standards.md`, `references/prompts.md`: Hadi's standards and reusable build, redesign and fix prompts.
 - `scripts/audit-page.mjs`: the measuring harness for phases 7 and 8.
