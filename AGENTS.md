@@ -1,8 +1,9 @@
 # smart-website
-Hadi's one workflow for premium client websites. Skill: `skills/smart-website/SKILL.md` (invoke as /smart-website).
+Hadi's one workflow for premium websites, build only (no contract, onboarding, upsell). Invoke as /smart-website.
 | File | Purpose |
 | --- | --- |
-| skills/smart-website/SKILL.md | The workflow |
+| skills/smart-website/SKILL.md | The workflow and the module map |
+| skills/smart-website/modules/ | Detailed sub-processes (MODULE.md each) moved from Hayde-Skills |
 | skills/smart-website/references/course-design-rules.md | Design rules from the course |
-| skills/smart-website/references/premium-standards.md | Hadi's standards (copied) |
-| skills/smart-website/borrowed/ | Copies from Hayde-Skills (originals untouched) |
+| skills/smart-website/references/premium-standards.md, prompts.md | Standards and prompts |
+Business-side skills (contract, onboarding, offboarding, review rounds) stay in the Hayde-Skills repo.

@@ -1,0 +1,3 @@
+display_name: Update Context
+short_description: Refresh project context from chats.
+default_prompt: Use update-context to refresh the project master context from local chat history, notes, trackers, prompts, and current instructions.

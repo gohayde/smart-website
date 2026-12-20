@@ -1,0 +1,4 @@
+interface:
+  display_name: "Setup Website Project"
+  short_description: "Guide any website project (client site, agency site, funnel, or SaaS landing page) through design, copywriting, refinement, GitHub, and Cloudflare."
+  default_prompt: "Set up and guide this website project from project context through sitemap, colors, fonts, design, website copy, images, refinement, GitHub, and Cloudflare."

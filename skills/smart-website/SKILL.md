@@ -72,7 +72,7 @@ One short summary: business facts, main keyword, sitemap (one page per service),
 ### 7. Score and fix loop (the practice loop)
 Repeat up to 6 rounds:
 1. Screenshot the build at 1440, 820, 390.
-2. Compare with the reference: `borrowed/reference-clone/scripts/diff.mjs` (pixel diff) and `measure.mjs` (measured sizes, spacing, type).
+2. Compare with the reference: `modules/reference-clone/scripts/diff.mjs` (pixel diff) and `measure.mjs` (measured sizes, spacing, type).
 3. Score 0 to 10 on each: hierarchy, spacing and rhythm, typography, color and contrast, imagery, motion timing, micro-interactions, story flow, mobile. Write the scores and the three biggest gaps to `private/score-N.md`.
 4. Fix the three biggest gaps only: `/impeccable critique`, then `layout`, `typeset`, `colorize` as needed.
 5. Stop when every score is 8+ and no gap is material. Show Hadi the **visual** comparison (reference next to build). He judges the look only.
@@ -81,8 +81,8 @@ This is also how Hadi's eye improves: every round names what is off and why.
 ### 8. Checker and finish
 - Run the one checker (see rules). Fix every Floor failure.
 - `/impeccable polish`, `audit` (phone, keyboard, speed, contrast), `clarify` (words), `harden` (long text, empty states, failures).
-- `borrowed/site-qa` then `borrowed/hunt-hidden-errors` ("there are at least N hidden errors"; one council pass).
-- Local SEO and AEO: titles under 60 characters, descriptions 150 to 160, clean slugs, alt text, LocalBusiness schema (most specific type), Service and FAQ schema, click-to-call. See `borrowed/locallink`.
+- `modules/site-qa/MODULE.md` then `modules/hunt-hidden-errors/MODULE.md` ("there are at least N hidden errors"; one council pass).
+- Local SEO and AEO: titles under 60 characters, descriptions 150 to 160, clean slugs, alt text, LocalBusiness schema (most specific type), Service and FAQ schema, click-to-call. Preview link: `modules/locallink/MODULE.md`. Launch and SEO checklist: `modules/launch-site/MODULE.md` (the website parts only).
 - `/impeccable document` writes `DESIGN.md`. `/impeccable extract` pulls shared components.
 - Chrome control: open the local preview, check every link and the form flow end to end at 3 widths.
 
@@ -91,6 +91,32 @@ Show Hadi the final **look** (screens, not files). On his explicit yes: save the
 
 ## Files
 
+## Modules (the whole website process lives here)
+
+Each module is a detailed sub-process. Read the module when its phase starts. The modules are plain files (`MODULE.md`), not separate commands, so `/smart-website` is the one entry point.
+
+| Phase | Module | What it does |
+| --- | --- | --- |
+| 2 | `modules/website-pass` | One messy paste of raw business info into content, layout and SEO per page |
+| 2 | `modules/sitemap-builder` | Standard local-business page set, sections per page, keyword, action |
+| 2, 5 | `modules/feel-creation` | Rebuild structure, rhythm and motion of a live inspiration site or video |
+| 2, 7 | `modules/reference-clone` | Measure and diff a reference image into a locked style system (`scripts/measure.mjs`, `diff.mjs`) |
+| 5 | `modules/brand-kit` | Colors, fonts, buttons, icons, radius on one approval page |
+| 5 | `modules/design-mocks` | Full-page mock images per page, via the council to Codex |
+| 5 | `modules/design-variant-images` | Several visual directions for one section |
+| 5, 6 | `modules/media-gen` | Image and video prompts for everything the project needs |
+| 6 | `modules/setup-website-project` | Style, content, stack, GitHub and Cloudflare setup |
+| 6 | `modules/stack-migrate` | Move an existing project onto the standard stack |
+| 8 | `modules/site-qa` | Full internal QA pass |
+| 8 | `modules/hunt-hidden-errors` | "There are at least N hidden errors" deep review with a second model |
+| 8 | `modules/launch-site` | SEO and AEO, domain, Cloudflare, go-live checklist |
+| any | `modules/locallink` | Local preview link |
+| any | `modules/cleanse-repo` | Remove junk and unused assets |
+| any | `modules/update-context` | Refresh CONTEXT.md so it is fully true |
+
+Where a module mentions the old 11-phase client workflow, contract, onboarding or upsell, ignore it: those live in Hayde-Skills and are not part of this workflow.
+
+## Files
+
 - `references/course-design-rules.md`: rules from the Zera Studio course (design only).
-- `references/premium-standards.md`: Hadi's standards (borrowed copy).
-- `borrowed/`: copies of `reference-clone`, `site-qa`, `hunt-hidden-errors`, `locallink` from Hayde-Skills (originals untouched).
+- `references/premium-standards.md`, `references/prompts.md`: Hadi's standards and reusable build, redesign and fix prompts (moved from Hayde-Skills).

@@ -1,0 +1,7 @@
+interface:
+  display_name: "Design Variant Images"
+  short_description: "Generate four isolated design image lanes."
+  default_prompt: "Use $design-variant-images to create isolated visual design variants for this website section brief."
+
+policy:
+  allow_implicit_invocation: true

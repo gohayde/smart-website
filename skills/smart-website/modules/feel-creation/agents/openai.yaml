@@ -1,0 +1,4 @@
+interface:
+  display_name: "Feel Creation"
+  short_description: "Recreate a website experience for a new brand"
+  default_prompt: "Use $feel-creation to analyze this reference website or recording and rebuild its interaction system for a new brand."
