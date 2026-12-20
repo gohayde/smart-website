@@ -40,6 +40,11 @@ Confirm web search and Firecrawl, Chrome control, Node, Impeccable and Taste ski
 Every finished site is saved as a template in `templates/` at the end (phase 9).
 
 ### 2. Facts and reference (silent research)
+**Reference button question:** "Do you have a reference?" Yes, I have an image or link (Recommended when he has one) / No, create from scratch / Show me options from the best competitors.
+- **Reference lane:** as below.
+- **No-reference lane ("from scratch"):** there is nothing to copy, so the research makes the direction. Do the same silent research, then build a **direction brief** instead of a breakdown: (a) the one idea only this business has (its story, place, method, proof), (b) what the visitor came to do and the single main action, (c) 3 sites in the same trade and 3 from outside the trade found with Firecrawl, for ideas only, never copied, (d) one palette, two fonts, one radius and one hero idea, each chosen on purpose with a reason. Offer three hero mock options (popup A) built from the brief. The score loop in phase 7 then scores against the **direction brief, the course rules and the approved mock** instead of a reference image.
+- **Goals in both lanes:** loads fast (Lighthouse mobile 90+, images sized and lazy, few fonts), ranks well (local SEO and schema in phase 8, one page per service), says what the business does on the first screen, has a real call to action on every screen, and is built to grow revenue (trust proof, one clear next step, tracked conversions).
+
 Ask in plain text: business name and city, or their Google profile or website link, and the reference (image or link).
 Research silently: the business (services, hours, real reviews, team and credentials, logo, colors, photos), the top 3 sites ranking for "{main service} {city}", the industry's own words and ad rules.
 Then break the reference down into `private/reference/BREAKDOWN.md` using `references/course-design-rules.md`: sections in order, story role of each, type (families, sizes, weights, scale), spacing rhythm, grid, colors, corner radius, imagery treatment, motion (what moves, in what order, timing), micro-interactions, the single "memorable" idea. Take full-page screenshots at 1440, 820, 390. Save the target as `private/reference/target-*.png` for scoring.
