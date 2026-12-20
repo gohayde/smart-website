@@ -5,13 +5,15 @@ description: Generate full-page design mock images (ChatGPT or Codex images via 
 
 > **/smart-website contract:** needs `SITEMAP.json`, `content/<slug>.json` and `BRAND-KIT.md` first. Use the client's real photos and logo as ground truth in the image prompts when they exist. Mock one page per distinct layout. If the council seat is down, build the mock as static HTML screenshots and tell Hadi. Show Hadi pictures only.
 
+> **Smart-website overrides:** mock Home, one service page, About and Contact (one per distinct layout). In the reference lane make 1 Home mock plus 1 service mock only where content diverges from the reference; in the from-scratch lane make 2 variants per page. Mocks are desktop; for a desktop-only reference also show representative phone compositions (390) for Home and one service page in the same approval. The approved mocks lock the section-to-component mapping (section id, variant, mobile behaviour) written into `WORKFLOW.md`.
+
 
 # Design Mocks
 
 See the site before building it. Cheap to change a picture, expensive to change code.
 
 ## Inputs
-`content/<slug>.json` (website-pass output), `BRAND-KIT.md`, the reference image(s) in `clone/reference*.png`, real photos and logo.
+`content/<slug>.json` (website-pass output), `BRAND-KIT.md`, the reference image(s) in `private/reference/`, real photos and logo.
 
 ## Steps
 1. **Pick pages:** Home always; one service page; Contact if it has a special layout. Other pages reuse these patterns.

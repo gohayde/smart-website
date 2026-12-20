@@ -5,6 +5,8 @@ description: Create a client brand kit (2 or 3 color combos, font pairs, button 
 
 > **/smart-website contract:** fonts must not come from the banned list in SKILL.md unless the client has a written exception. Hadi approves the kit as a picture; the `BRAND-KIT.md` file is never shown to him. Use `scripts/sheet.mjs` to check a batch of custom icons in one image (`SHEET_COLS`, `SHEET_BG` env options).
 
+> **Smart-website overrides:** the kit is shown to Hadi only, as part of the single style sheet picture in phase 5 (brand kit and style sheet are one page, `private/style-sheet.html`, shown as a screenshot). Skip the client Pastel step. It does not wait for a clone to be approved. Icons are Phosphor (no custom per-service icon sets). It also seeds `DESIGN.md` (tokens, typography, radius pair `--radius-surface` and `--radius-control`, button and surface rules) before phase 6.
+
 
 # Brand Kit
 
@@ -36,7 +38,7 @@ Never show the reference to the client even in mode A. The kit page shows our de
    - Use `taste-skill:design-taste-frontend` for art direction and `taste-skill:taste-style-*` for the matching world (photographic, type-led, etc.).
    - Ask Codex through the council skill (Ask level, blind, one call) for its own brand-kit direction from the same inputs, without the private reference. Keep the best ideas from both.
    - Check every direction against `references/premium-standards.md` (in the smart-website skill).
-3. **Make 2 or 3 directions.** Each one has: a color combo with roles and hex values; a font pair (heading and body, from Google Fonts or the client's licensed fonts, never Inter unless asked); a button set (primary, secondary, ghost: radius, padding, weight, hover); an icon style (line or solid, stroke width, Phosphor by default, matching the build stack); a card style; an image direction (photo mood, crop, treatment); and a one-line personality.
+3. **Make 2 or 3 directions.** Each one has: a color combo with roles and hex values; a font pair (heading and body, from Fontsource (self-hosted) or the client licensed fonts, none from the banned list in SKILL.md unless a written client exception exists; if the reference uses a banned font, use the closest non-banned Fontsource equivalent); a button set (primary, secondary, ghost: radius, padding, weight, hover); an icon style (line or solid, stroke width, Phosphor by default, matching the build stack); a card style; an image direction (photo mood, crop, treatment); and a one-line personality.
 4. **Build `brand-kit.html`:** one page, one column per direction, live-rendered buttons, a sample hero headline in the real font, swatches with hex, icon row, card sample. No mention of the reference site or its brand.
 5. **Hadi first.** Show him the page and your recommendation with a one-line reason. Change it until he approves. Nothing goes to the client before that.
 6. **Client approval.** Send the page (Pastel canvas or a preview link) with: "Pick the direction you like most. Tell us anything you'd change." One round of brand-kit tweaks is included.

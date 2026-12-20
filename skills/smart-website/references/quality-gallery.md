@@ -39,3 +39,8 @@ Screenshots: gallery/<name>-1440.png, -390.png
 
 ## Add next (from the course, to be reviewed when modules 04 and 05 are finished)
 More examples and the breakdown method from the "Reference Deconstruction" module.
+
+## How to use this gallery (and what it still lacks)
+- Each entry needs: a screenshot at 1440 and 390, the trade, 3 lines on why it works (the specific proof, image or composition), and one paired "competent but generic" example from the same trade so the difference is visible. Only entries that have both count when scoring Distinction.
+- **Local-business entries (clinic and dental, legal, home services, boutique hospitality) are still to be added from Hadi design examples.** The skill must not claim a gallery match for a trade that has no entry; in that case the reviewer states which of the three seed sites is the nearest bar and why.
+- Capture screenshots once and store them in this folder; do not re-capture live sites on every run.

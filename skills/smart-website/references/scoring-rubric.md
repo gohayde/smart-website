@@ -30,6 +30,13 @@ Why this exists: a builder that grades its own work drifts to 8 out of 10 on any
 | Conversion clarity | First screen says what, where and for whom. The call to action is visible on every screen. Trust proof sits near it. The contact route really works. |
 | Mobile | Every section re-composed for 390 wide, not just stacked. Tap targets 44 by 44 or more. No horizontal scroll. |
 
+## Pass conditions that are not averages
+- **Distinction on Home must be 8 or more.** The reviewer must name the specific proof, image, service detail or composition that makes the site recognisable as this business, and the section where it appears. If it cannot, Distinction is 6 or lower.
+- **Deliberate variation:** reward changes of pacing, scale and emphasis between sections inside one design system. Penalise the same padding, same reveal and same card in every section.
+- **Anti-slop floor (measured by the audit script plus eyes):** no emoji in headings, buttons or nav; at most 2 font families; eyebrow labels over fewer than 60% of H2s; no default indigo or violet gradient unless it is in `BRAND-KIT.md`; none of the banned copy phrases in `references/copy-rules.md`.
+- **Multi-page scope:** score the full rubric on Home, one primary service page and Contact (one per distinct layout). Run the audit script Floor checks on every route in `SITEMAP.json`; any Floor failure on any route blocks exit.
+- **Base lane:** score against the base populated screenshots (the target), not a reference. Distinction is judged on what the client-specific fill adds.
+
 ## Floor checks (independent blockers; any fail means not done, whatever the scores)
 - Banned font or a stray browser default font in use.
 - Contrast below AA, missing focus states, or reduced motion ignored.

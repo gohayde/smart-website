@@ -3,13 +3,16 @@
 One place for the contracts every phase relies on. Why: the modules were written for an older workflow and each assumed different files and tools. These rules win over any module when they disagree.
 
 ## Precedence (highest first)
-1. Hadi's written decisions in the `WORKFLOW.md` change log (and the client's written font exception in `CONTEXT.md`).
+1. Hadi written decisions in the `WORKFLOW.md` change log (and a client written font exception in `CONTEXT.md`).
 2. `SKILL.md` ground rules.
-3. `BRAND-KIT.md` and `DESIGN.md` (colors, fonts, radius, buttons).
+3. `SCOPE.md` (what is in or out, backend).
 4. `SITEMAP.json` (pages, routes, sections per page).
-5. The approved mock (only for sections the reference does not have).
-6. The reference or direction brief (style shell: layout, feel).
-7. Module text. Where a module says "the user runs every skill manually", "auto-deploy", "approve the JSON", or points at the old 11-phase workflow, ignore that part.
+5. `BRAND-KIT.md` and `DESIGN.md` (tokens, fonts, radius, buttons). `DESIGN.md` is seeded in phase 5 from the approved brand kit and updated, never created from scratch, in phase 8.
+6. The reference, base template or direction brief (layout shell).
+7. The approved mock (sections the reference lacks; in the from-scratch lane it locks the layouts).
+8. Module text. Ignore any module part about manual-only runs, auto-deploy, approving JSON, client sends, or the old 11-phase workflow.
+
+One source of business facts: `content/site.json` (name, phone, address, hours, socials, nav, footer, LocalBusiness data), re-exported by `src/lib/site-data.ts`. Route content lives in `content/<slug>.json`. Presentation lives only in the token file. A slot never holds a colour or font.
 
 ## Standard stack (one answer, so modules stop disagreeing)
 - Next.js App Router with **static export** (`output: 'export'`), TypeScript, Tailwind, shadcn/ui on Radix.
@@ -44,6 +47,7 @@ Statuses: not started, in progress, waiting for Hadi, done. Write a `pending` li
 These are working files. Hadi never reviews them; he only approves pictures.
 
 ## Contact adapter contract (`lib/contact`)
+WhatsApp conversion: verify the destination number and the full URL-encoded draft (including Arabic and emoji); show a "Continue in WhatsApp" state; emit `click_whatsapp` exactly once per real click and never on invalid or duplicate attempts. `lead_submit` is only for an accepted backend submission (GHL or Digital Home). Test both the event and its absence.
 One module, three adapters, same interface, so pages never change when the backend does.
 - Interface: `submitLead(fields) -> { ok: boolean, destination: string }`, `trackEvent(name, params)`.
 - **WhatsApp prefilled (default):** build `https://wa.me/<number>?text=<encoded message made from the form answers>`. Open it on submit. No server. Test: link opens with the right number and the full message, including Arabic and emoji.
@@ -56,8 +60,21 @@ One module, three adapters, same interface, so pages never change when the backe
 ## Pages in scope (every project)
 Home, one page per service, About, Contact, a legal page (privacy), 404, thank-you state. Mock one page per distinct layout (Home, service, About, Contact), not only Home. Build and score every page, at least at 1440 and 390.
 
-## Time budget (active agent time; stop and tell Hadi what is slow instead of looping)
-Phase 2 to 4: 1 hour. Phase 5: 1 hour. Phase 6: 3 hours. Phase 7: 1.5 hours. Phase 8: 1 hour. Log real time per phase in `WORKFLOW.md`.
+## Time budget (active agent time, not waiting for Hadi; stop and tell him what is slow instead of looping)
+| Lane | Phases | Budget |
+| --- | --- | --- |
+| Reference or from scratch | 2 to 4 together 1h; 5 1h; 6 3h; 7 1.5h; 8 1h | about 7.5h |
+| Base template (fast lane) | 2 research 15m; 3 to 4 fill and validate 15m; 5-fast 15m (tokens, photos, populated Home screenshot); 6 build and 7-fast 15m; 8 finish 15m | 75m, target 60m |
+Log real time per phase in `WORKFLOW.md`. Waiting for Hadi approvals is tracked separately.
+
+## Phase 6 layer exit checks (each layer must pass before the next)
+- Structure: `npm run build` makes `out/`, every route returns 200, no overflow at 1440 and 390, all content slots validated.
+- Motion: reveals fire, nothing stuck at opacity 0, reduced motion shows all content.
+- Interaction: mobile menu, accordions, form, `lib/contact` adapter and visible focus states work.
+- Polish and performance: tokens match `DESIGN.md`, real assets wired, hero media preloaded, Lighthouse mobile 90 or more.
+
+## Local-search readiness (the preview deliverable)
+Ranking and revenue are post-launch outcomes; the preview must be ready for them. Check on the static export: route inventory matches `SITEMAP.json`, internal links resolve, every page has a unique title (under 60) and description (150 to 160), structured data comes only from real facts, canonicals point at the known production URL, and the preview host is `noindex` and never appears in production metadata. Service-page sections and FAQ counts follow the real offering; never pad to reach a count.
 
 ## Tools (phase 0 checks each and records the working command)
 | Tool | Check | If missing |
@@ -74,6 +91,5 @@ Phase 2 to 4: 1 hour. Phase 5: 1 hour. Phase 6: 3 hours. Phase 7: 1.5 hours. Pha
 | `gh` | `gh auth status` | Push is manual; tell Hadi |
 Record the chosen checker once in `WORKFLOW.md`. Never run both.
 
-## Template export (phase 9, basic version; harden after the first shipped site)
-Copy the project to `templates/<name>/`. Strip: client names, phone, address, reviews, photos, logo, tracking IDs, keys, `private/`. Keep tokens (colors, fonts, radius, spacing), components, the contact adapters and the QA scripts. Add a `SWAP.md` listing what to replace. Smoke test: it builds with placeholder content and the checker passes.
-`templates/` lives in this repo at `templates/`.
+## Template export
+Promotion, not a copy. A site becomes a base only after the checks in `references/base-templates.md` (qualification) pass. `templates/` lives in this repo at `templates/`.

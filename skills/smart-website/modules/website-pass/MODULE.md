@@ -5,6 +5,8 @@ description: Turn one messy paste of raw business info (Google Maps, Instagram, 
 
 > **/smart-website contract:** runs in phase 4 and writes `content/<slug>.json` per page (internal, never shown to Hadi). Content comes from the facts file and research, not pasted from the client.
 
+> **Smart-website overrides:** (1) No per-section keep-or-replace questions and no copy-paste wrapper output: write `content/<slug>.json` directly and silently. (2) In the base lane run in **slot-fill mode**: output strictly against `slots.schema.json`, then `node scripts/validate-slots.mjs`. (3) Load `references/copy-rules.md` (banned phrases, Arabic and RTL). (4) Service-page recipe: keyword H1, short intro, the real sub-services, why choose us, areas served, `tel:` call link, and local FAQs only for real questions; never pad to a fixed count. (5) Shared business facts live only in `content/site.json`.
+
 
 # Website Pass
 
@@ -102,7 +104,7 @@ use this content for the website:
 - No emojis anywhere in the output, even if the source material (e.g. an Instagram bio) contains them — strip them out.
 - Do not invent prices, ratings, review counts, awards, team size, "since [year]" claims, ordering URLs, or any fact not present in what the user pasted. If a section would benefit from a fact that wasn't supplied, mark it with a placeholder/status flag (e.g. `"content_status": "Placeholder until confirmed"`, `"REPLACE_WITH_CONFIRMED_..."`) and add it to `missing_information` — never fabricate it silently.
 - Preserve exact menu/service prices, item names, and descriptions as given — do not round, rename, or "improve" them. Only light grammar/capitalization cleanup is allowed.
-- Real review quotes may be used verbatim (light grammar cleanup only) with their source noted and reviewer identity marked accurately (real name if given, otherwise "Verified [Platform] Reviewer" or similar — never invent a name). Never fabricate testimonials; use clearly marked placeholder review slots instead if none were supplied.
+- If fewer than three verified 5-star reviews exist, omit the reviews section entirely and log it in `missing_information`; never use placeholder review slots. Real review quotes may be used verbatim (light grammar cleanup only) with their source noted and reviewer identity marked accurately (real name if given, otherwise "Verified [Platform] Reviewer" or similar — never invent a name). Never fabricate testimonials; use clearly marked placeholder review slots instead if none were supplied.
 - Decide structure based on niche: e.g. a restaurant needs menu-forward sections (categories, dishes with prices, drinks, allergen notice) and reservation/walk-in info; a service business needs services-forward sections, proof, and a booking CTA; a product/SaaS page needs feature/benefit-forward sections and a signup CTA. Lead every section on customer benefit, not just feature listing.
 - Every CTA/action object must use only contact methods and URLs the user actually supplied — `tel:`, `https://wa.me/...`, `mailto:`, in-page anchors, or a real external link. If a needed action (e.g. online ordering) has no confirmed URL, use an explicit placeholder token and flag it in `missing_information`, never a guessed URL.
 - If the business operates under an accuracy-sensitive policy (no reservations, walk-in only, no delivery, specific dietary/allergen claims, etc.), that policy must appear consistently everywhere it's relevant (hero, relevant detail section, FAQ) — never contradict it in another section.

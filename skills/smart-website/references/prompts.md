@@ -19,7 +19,7 @@ Structure:
 - Each section is its own component.
 Style: follow DESIGN.md exactly (colors, fonts, spacing, buttons, icons). No other colors or fonts.
 Content: use content/<slug>.json for every content and legal page. Do not invent facts.
-Forms: {form fields}, named {form-name}. Use the integration recorded in SCOPE.md: the provider's public form embed, or POST to a Worker endpoint that validates input, blocks spam, ignores double submits and keeps CRM keys and private webhook URLs in server-side secrets. Never put a secret in browser code.
+Forms and contact: use the `lib/contact` adapter selected in SCOPE.md (WhatsApp prefilled, GHL or Digital Home) exactly as defined in `references/stack-and-state.md`; do not call a provider directly from a component. Shared business facts come from `content/site.json` via `src/lib/site-data.ts`.
 Contact: phone {phone}, email {email}.
 ```
 

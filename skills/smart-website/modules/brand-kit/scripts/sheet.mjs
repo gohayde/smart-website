@@ -1,4 +1,4 @@
-import { chromium } from 'playwright';
+import { createRequire } from 'node:module'; import path0 from 'path'; const req = createRequire(path0.join(process.cwd(), 'noop.js')); let chromium; try { ({ chromium } = req('playwright')); } catch { ({ chromium } = await import('playwright')); }
 import fs from 'fs'; import path from 'path';
 const dir = process.argv[2], out = process.argv[3];
 const icons = fs.readdirSync(dir).filter(f=>/^icon-.*\.(png|svg)$/.test(f)).sort();

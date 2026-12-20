@@ -5,6 +5,8 @@ description: One full internal QA pass on a built website before any client sees
 
 > **/smart-website contract:** this module is the single QA pass of phase 8. Phase 8 does not run impeccable audit, polish, harden, the taste pass or hunt-hidden-errors separately; this module calls each of them once. Run it on the exact build Hadi approved, record the build version, and re-run only the affected checks after a fix. Lighthouse mobile is measured here (Home and one service page) and reported as a lab result.
 
+> **Smart-website overrides:** the taste pass runs only if Hallmark `sloplint.mjs` is not the chosen checker (one checker only). `DESIGN.md` already exists (seeded in phase 5). Lighthouse is run here once on the final candidate and reused by phase 8 and the handoff; rerun only if a fix creates a new export. All code-changing polish, hardening and component extraction happen before the final export; checks record the export id (commit or build hash).
+
 
 # Site QA
 

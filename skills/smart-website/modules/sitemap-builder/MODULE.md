@@ -5,6 +5,8 @@ description: Build a client website sitemap (pages, sections per page, target ke
 
 > **/smart-website contract:** runs in phase 4, before the Confirm gate, from `docs/onboarding.json` (written in phase 2). Include Home, one page per service, About, Contact, privacy, 404.
 
+> **Smart-website overrides:** `SCOPE.md` is written first from the facts, so the page limit exists before this runs. Its own approval step is skipped: the sitemap is shown once to Hadi inside the phase 4 confirm. Feature questions are asked in phase 3 (batched in one popup); do not ask them again here. Apply the service-page recipe and the reviews rule from `modules/website-pass` here, at planning time.
+
 
 # Sitemap Builder
 
@@ -12,7 +14,7 @@ Hadi decides the sitemap. Clients are not asked to approve structure.
 
 ## Standard page set (adapt, don't copy blindly)
 - **Home**
-- **One page per main service** (the money pages for local SEO). Group small services onto one page if the package limit is tight.
+- **One page per main service** (the money pages for local SEO). One page per service always; never group services. If the page limit is tight, raise it as a scope decision.
 - **About** (for a personal brand: the person's story, credentials, approach)
 - **Reviews / Results** (only if real reviews or results exist; otherwise fold into Home)
 - **FAQ**

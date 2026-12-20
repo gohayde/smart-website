@@ -1,28 +1,39 @@
-# Base templates with content slots (the "1 hour" method)
+# Base templates with content slots (the fast lane, target 60 to 75 minutes)
 
-Why: fast sites that still look premium do not invent layouts each time. They fill a proven base. Hadi's GHL "Custom Values" idea, in code: the base has named slots, the content JSON fills them, and the layout never changes. The premium look comes from fonts, radius, colour and spacing chosen once, not from AI inventing sections. AI-slop comes from the model improvising layout, so removing improvisation removes slop.
+Why: fast sites that still look premium do not invent layouts each time. They fill a proven base. This is Hadi GHL "Custom Values" idea in code: named slots, a content JSON that fills them, and a layout the AI never changes. The premium feel comes from fonts, radius, colour and spacing chosen once, not from improvised sections. Slop comes from the model improvising layout.
 
-## What a base template is
-- A finished Next.js static-export site (hero, services grid, proof, about, FAQ, CTA, footer, 404) that already passes the Floor checks in `scoring-rubric.md`.
-- Every text, image, link, colour, font and section toggle is a named slot in `content/site.json` and `content/<slug>.json`. Components contain no business words.
-- One tokens file: 2 fonts, 1 radius, colour roles, spacing scale. Swapping tokens must change the whole feel without touching components.
+## Folder contract (one per base, under `templates/`)
+```
+templates/index.json                 id, trades, score, populated screenshots, supported sections, qualified: true|false
+templates/<base>/slots.schema.json   JSON schema: files, slots, types, required, maxWords/maxChars, list min/max, image aspect, requiredWhen
+templates/<base>/SLOTS.md            human list of slots (generated from the schema)
+templates/<base>/tokens/presets/<id>.css   at least 2 AA-verified presets: font files and weights, type and spacing scale, --radius-surface, --radius-control, colour roles and states, one swappable signature variant
+templates/<base>/fixtures/           neutral content (max-length copy, sparse proof, min and max list sizes)
+```
+Slot files: `content/site.json` (shared business facts), `content/<slug>.json` per route. Presentation never lives in a slot.
+
+## Phase table for the base lane (replaces phases 3 to 6 of the standard lane)
+| Step | What | Output | Gate |
+| --- | --- | --- | --- |
+| 1 | Pick a qualified base from `templates/index.json` for the trade. None qualified: use the standard lane. | chosen base id | none |
+| 2 | Phase 2 research for this business (facts, competitors, photos). Reuse the base trade research, never its facts. | `docs/onboarding.json`, `PRODUCT.md` seeded from facts and the main action | none |
+| 3 | Phase 3 B and D only (backend, missing facts), plus feature questions batched in one popup. | `SCOPE.md` | none |
+| 4 | Fill content against `slots.schema.json` (website-pass slot-fill mode), then run `node scripts/validate-slots.mjs`. | `content/*.json`, validator passes | none |
+| 5-fast | Pick a token preset and one signature variant that fits the business real material; drop verified photos and logo by slot; build the preview; render the populated Home and one service page at 1440 and 390. | populated screenshots | **Hadi approves the populated screenshots** |
+| 6 | Build is the fill; run the layer exit checks. | preview | none |
+| 7-fast | Audit script on every route plus the rubric on Home, one service page, Contact. Usually 1 to 2 rounds. | score file | exit rules |
+| 8 to 9 | Standard finish and handoff. | handoff | Hadi final look |
+Escalate to the standard lane if a page, media or slot need falls outside the base, and say so.
 
 ## Slot rules
-- Slot names are fixed and documented in the template's `SLOTS.md` (example: `hero.headline`, `hero.sub`, `hero.cta.label`, `hero.cta.href`, `services[].title`, `proof.rating`, `contact.whatsapp`).
-- Each slot has a type and limits (headline max 8 words, sub max 22 words, image ratio 4:5). The fill step validates against them, so copy cannot overflow or break the layout.
-- A section can be turned off, never reordered by AI. Reordering is a deliberate template variant.
-
-## Fill flow (target: about 1 hour)
-1. Facts and research (phase 2) fill `docs/onboarding.json`.
-2. Content step writes `content/*.json` against `SLOTS.md`; schema check must pass.
-3. Brand step sets the token file (fonts, radius, colour). Pick from the template's tested font and colour pairs first.
-4. Real photos and logo drop into the assets folder by slot name.
-5. Build, then the usual audit, finish and contact test. Only the tokens, copy and photos change, so the loop is short.
+- Slots are typed and bounded (headline max 8 words, sub max 22, image ratio, list min and max). The validator fails before build with the file and slot name.
+- A section can be turned off; it is never reordered by AI. A reorder is a tested variant of the base.
+- Fill is checked in rendered fixtures at 390 and 1440 (maximum-length copy, sparse proof, min and max items), not by word limits alone.
+- Media: keep a slot-to-asset manifest (provenance, usage permission, alt text, focal point). Place verified client assets directly; generate only unresolved slots, in one batch. If a real person, premises or result cannot be shown, use the base tested fallback variant.
 
 ## Keeping it premium and not templated-looking
-- Distinctive fonts, one radius, a restrained palette, generous spacing, real photography. Change at least the fonts, radius and one signature element per client so two sites never look alike.
-- Add one "memorable idea" per client (a hero treatment, a motion, a layout twist) as a variant, never by editing the base.
-- No generic stock, no three-identical-cards default: the base cards need different sizes or an editorial rhythm.
+- Distinctive fonts, one radius pair, a restrained palette, generous spacing, real photography. Pick the signature variant from the business real material (a place, a method, a proof), not at random.
+- No generic stock; avoid the identical three-card default (cards need different sizes or an editorial rhythm).
 
-## Making a new base
-After a site passes phase 9 with a score of 8 or more, export it with the checklist in `stack-and-state.md`: replace words with slots, write `SLOTS.md`, add two token presets, store screenshots. A base that has not passed the audit is not a base.
+## Qualification (a base is only a base after this)
+Export is a promotion step. A site qualifies when: it scored 8 or more with Distinction 8 or more; it builds in a clean folder from the neutral fixtures; a residue scan finds no old client names, phones, addresses, tracking IDs or keys; every advertised preset and variant passes the audit script and contrast; screenshots are stored; `slots.schema.json` and the validator pass. Until then it is a normal project, not a base.
