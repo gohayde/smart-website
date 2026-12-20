@@ -40,7 +40,7 @@ Run the tool table in `references/stack-and-state.md`: Node, Chrome, Playwright,
 
 ### 1. Lane
 First popup: "Do you have a template?"
-- **Yes:** template lane. Pick the template, copy it, then still run phase 2 research and the facts (a template with the wrong facts is worse than none), run phase 4, skip the reference breakdown and the mock redesign, and go to phase 6 with the template's tokens. Revalidate the new business's facts, proof and contact route.
+- **Yes (or a saved base exists for this trade):** template lane, the fast route (target about 1 hour). Read `references/base-templates.md`: fill named content slots from the facts, set tokens, drop in real photos, never let the AI invent layout. Pick the template, copy it, then still run phase 2 research and the facts (a template with the wrong facts is worse than none), run phase 4, skip the reference breakdown and the mock redesign, and go to phase 6 with the template's tokens. Revalidate the new business's facts, proof and contact route.
 - **No:** ask "Do you have a reference?" Yes, image or link / No, create from scratch (Recommended when none) / Show me options from the best competitors.
 Every finished site is saved as a template at the end (phase 9).
 
@@ -115,6 +115,7 @@ Detailed sub-processes, read when their phase starts. They are plain files (`MOD
 ## Files
 
 - `references/stack-and-state.md`: stack, state, file chain, contact adapters, tools, time budgets, template export.
+- `references/base-templates.md`: base templates with content slots, the fast premium route.
 - `references/scoring-rubric.md`: anchored scores, Floor checks, loop exit.
 - `references/quality-gallery.md`: the bar for a 10.
 - `references/course-design-rules.md`: design rules from the Zera Studio course.
