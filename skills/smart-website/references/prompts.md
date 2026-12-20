@@ -20,6 +20,7 @@ Structure:
 Style: follow DESIGN.md exactly (colors, fonts, spacing, buttons, icons). No other colors or fonts.
 Content: use content/<slug>.json for every content and legal page. Do not invent facts.
 Forms and contact: use the `lib/contact` adapter selected in SCOPE.md (WhatsApp prefilled, GHL or Digital Home) exactly as defined in `references/stack-and-state.md`; do not call a provider directly from a component. Shared business facts come from `content/site.json` via `src/lib/site-data.ts`.
+Forms: every form is one question at a time with a progress bar at the top and an inline thank-you at the end. Button text is a marketing action ("Book your visit"), never the channel name. Sections and layouts come from SECTION-MAP.json.
 Contact: phone {phone}, email {email}.
 ```
 
