@@ -30,7 +30,7 @@ const probe = await browser.newPage();
 const ref = await probe.evaluate(async (u) => { const i = new Image(); i.src = u; await i.decode(); return { w: i.naturalWidth, h: i.naturalHeight }; }, refUrl);
 const width = Number(opt('--width', ref.w));
 // The reference may be a scaled screenshot: render at --width, then scale the build to the reference's pixel width.
-const page = await browser.newPage({ viewport: { width, height: Math.round(ref.h * width / ref.w) } });
+const page = await browser.newPage({ viewport: { width, height: Number(opt("--height", 900)) } });
 await page.goto(url, { waitUntil: 'networkidle' });
 await page.evaluate(() => document.fonts && document.fonts.ready);
 await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });

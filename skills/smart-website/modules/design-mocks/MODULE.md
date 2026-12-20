@@ -1,7 +1,10 @@
 ---
 name: design-mocks
-description: Generate full-page design mock images (ChatGPT or Codex images via the council handoff) for each key page using the real content JSON and the approved brand kit, styled after Hadi's chosen reference, so the design is approved as a picture before any code. Use when the user says design mocks, mockups, show me the design first, image of the website, or client-website-workflow is at phase 5.
+description: Generate full-page design mock images (ChatGPT or Codex images via the council handoff) for each key page using the real content JSON and the approved brand kit, styled after Hadi's chosen reference, so the design is approved as a picture before any code. Use when the user says design mocks, mockups, show me the design first, image of the website, or /smart-website is at phase 5.
 ---
+
+> **/smart-website contract:** needs `SITEMAP.json`, `content/<slug>.json` and `BRAND-KIT.md` first. Use the client's real photos and logo as ground truth in the image prompts when they exist. Mock one page per distinct layout. If the council seat is down, build the mock as static HTML screenshots and tell Hadi. Show Hadi pictures only.
+
 
 # Design Mocks
 

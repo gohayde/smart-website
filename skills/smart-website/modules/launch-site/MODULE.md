@@ -1,7 +1,10 @@
 ---
 name: launch-site
-description: Development and launch checklist for a client site - GHL sub-account, forms and calendar wired and tested, SEO and AEO pass with claude-seo, analytics, domain and DNS on Cloudflare, social accounts, final Chrome check and a council launch review, then client approval and go-live. Use when the user says launch, go live, connect domain, connect the form to GHL, final check, or client-website-workflow is at phase 9.
+description: Development and launch checklist for a client site - GHL sub-account, forms and calendar wired and tested, SEO and AEO pass with claude-seo, analytics, domain and DNS on Cloudflare, social accounts, final Chrome check and a council launch review, then client approval and go-live. Use when the user says launch, go live, connect domain, connect the form to GHL, final check, or /smart-website is at phase 9.
 ---
+
+> **/smart-website contract:** only the website parts apply in this workflow: SEO and AEO, schema, analytics events, form and contact checks, performance, and a preview. Production DNS, go-live, payment and approvals are outside this workflow and happen only when Hadi says yes for that exact version. GHL sub-account creation is outside; the GHL contact adapter (see `references/stack-and-state.md`) is in. `docs/onboarding.json` and `SCOPE.md` are produced in phases 2 and 4 of `/smart-website`.
+
 
 # Launch Site
 

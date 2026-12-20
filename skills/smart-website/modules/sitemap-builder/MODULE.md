@@ -1,7 +1,10 @@
 ---
 name: sitemap-builder
-description: Build a client website sitemap (pages, sections per page, target keyword, conversion action) from the onboarding JSON, using GoHayde's standard local-business page set and the package page limit. Hadi approves it; the client is not asked. Outputs SITEMAP.json for website-pass. Use when the user says sitemap, site structure, which pages, page list, or client-website-workflow is at phase 2.
+description: Build a client website sitemap (pages, sections per page, target keyword, conversion action) from the onboarding JSON, using GoHayde's standard local-business page set and the package page limit. Hadi approves it; the client is not asked. Outputs SITEMAP.json for website-pass. Use when the user says sitemap, site structure, which pages, page list, or /smart-website is at phase 2.
 ---
+
+> **/smart-website contract:** runs in phase 4, before the Confirm gate, from `docs/onboarding.json` (written in phase 2). Include Home, one page per service, About, Contact, privacy, 404.
+
 
 # Sitemap Builder
 

@@ -1,7 +1,10 @@
 ---
 name: reference-clone
-description: Clone a reference design image (Pinterest, Dribbble, Behance, Canva template JPEGs, a screenshot) near-exactly as a locked style system, by measuring the image instead of guessing, building section by section, and diffing the build against the reference in a loop until it matches. Optional rival build by Gemini or Codex through the council skill. Replaces Google Stitch. Use when the user says reference clone, clone this design, clone this image, copy this layout exactly, or when client-website-workflow reaches phase 6. For a live website URL use feel-creation instead.
+description: Clone a reference design image (Pinterest, Dribbble, Behance, Canva template JPEGs, a screenshot) near-exactly as a locked style system, by measuring the image instead of guessing, building section by section, and diffing the build against the reference in a loop until it matches. Optional rival build by Gemini or Codex through the council skill. Replaces Google Stitch. Use when the user says reference clone, clone this design, clone this image, copy this layout exactly, or when /smart-website reaches phase 6. For a live website URL use feel-creation instead.
 ---
+
+> **/smart-website contract:** default use is **measure and lock the style shell** (palette roles, grid, type scale, spacing, radius) from the reference, then build in the client brand. Use `scripts/sbs.mjs` for side-by-side section crops (`SBS_WIDTH=820` for other widths). `diff.mjs` is for regression checks and for the explicit "pixel clone" lane only. The old rule "clone exactly in original colors first, then re-brand" applies only when Hadi says "clone this exactly"; otherwise it conflicts with `/smart-website` phase 6 and is skipped. `measure.mjs` measures palette and background bands only; sizes and type scale come from the Playwright computed-style check in `scripts/audit-page.mjs` or from reading the reference.
+
 
 # Reference Clone
 
@@ -33,7 +36,7 @@ Stitch guesses colors and spacing, so its first pass is always off. This skill m
 - The project root, and the approved brand kit (`BRAND-KIT.md` from `brand-kit`) if one exists.
 - Hadi chooses the reference. Never show it to the client and never mention it in client-facing files.
 
-## Precedence inside client-website-workflow
+## Precedence inside /smart-website
 
 The clone itself is exact: reference colors, fonts, buttons, icon style, diffed against the reference. The re-brand step then applies `BRAND-KIT.md`: client colors always, and any font, button or icon change the kit marks. `SITEMAP.json` decides which pages and sections exist; the approved mocks only guide sections the reference does not have. Never re-brand by guessing: every new value comes from `BRAND-KIT.md` via `clone/brand-map.json`.
 

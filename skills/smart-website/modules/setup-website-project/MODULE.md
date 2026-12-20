@@ -3,6 +3,9 @@ name: setup-website-project
 description: Guide and set up any website project — client sites, the user's own agency site/landing pages, funnels, or future SaaS landing pages — from prospecting/project context through homepage sitemap, colors, fonts, design creation, reference-site or screen-recording feel recreation, copywriting, images, refinement, agent instructions, GitHub repo setup, and Cloudflare hosting. Use when the user says project setup, setup this website project, continue this website build, recreate the feel or interaction system of an inspiration website, analyze a website or screen recording for layout and motion, create AGENTS.md, create Claude/Cursor/Windsurf/Antigravity instructions, create GitHub repo, prepare Cloudflare hosting, sitemap, colors, fonts, create design, website copy, images, refinement, or starts a new website/landing page/funnel project.
 ---
 
+> **/smart-website contract (wins over everything below):** (1) Do not stop for JSON, file or design-system approvals. Hadi approves pictures only (mock, final look). Ignore "never invoke another skill" and "the user runs every skill manually": `/smart-website` calls the skills itself. (2) Stack is `references/stack-and-state.md`: Next.js static export, Phosphor icons, Fontsource, Cloudflare Workers static assets. Ignore OpenNext, Lucide and auto-deploy. (3) Preview only: never deploy or publish unless Hadi says yes for that exact version. (4) The context loader path is `<smart-website skill folder>/modules/setup-website-project/scripts/context.mjs` (usually `~/.claude/skills/smart-website/...`). (5) Missing files (`scripts/audit-run-logs.mjs`, `docs/DESIGN-DIRECTION.md`) are optional; skip them. Use this module for scaffold, tokens, site-data, site chrome, contact adapter and Cloudflare config; skip its manual hand-off gates.
+
+
 # Setup Website Project
 
 Use this skill inside any new or existing website project — a client's website, the user's own agency site or landing page, a funnel, or a future SaaS landing page. It is not limited to client work.
@@ -24,7 +27,7 @@ Goal: guide the user from initial project context to a finished website in an or
 Before proceeding, run the context loader once per session:
 
 ```powershell
-node C:\Users\ASUS\.skills\setup-website-project\scripts\context.mjs
+node ${SMART_WEBSITE}\modules\setup-website-project\scripts\context.mjs
 ```
 
 `~/.skills/setup-website-project/` is the canonical copy; `.claude/skills/`, `.codex/skills/`, and `.agents/skills/` are junctions pointing at it, so the same script runs identically regardless of which tool's skill path invoked this session.
@@ -32,22 +35,22 @@ node C:\Users\ASUS\.skills\setup-website-project\scripts\context.mjs
 If the user names a specific folder, or the current working directory is a parent workspace such as `$1000`, run:
 
 ```powershell
-node C:\Users\ASUS\.skills\setup-website-project\scripts\context.mjs --target <project-or-parent-folder>
+node ${SMART_WEBSITE}\modules\setup-website-project\scripts\context.mjs --target <project-or-parent-folder>
 ```
 
 Use the loader output to identify the active project root and its current state. It prints `CONTEXT.md`, `AGENTS.md`, and the main `docs/` files when found. Treat `AGENTS.md` as the operating source of truth and `CONTEXT.md` as the latest handoff/current-state file. If the loader reports multiple candidates or no project context, ask the user which client project to use before editing.
 
 If any printed file is truncated, read the full file directly before making decisions or edits.
 
-## Running inside client-website-workflow
+## Running inside /smart-website
 
-For GoHayde client sites, `client-website-workflow` is the master skill and this skill is its build step (phase 6). When `WORKFLOW.md` exists in the project, this section overrides the standalone Core Behavior (manual hand-offs, one-question-at-a-time), the Stage Gate Rule, Intake, Refinement and Cloudflare Deployment Setup below:
+For GoHayde client sites, `/smart-website` is the master skill and this skill is its build step (phase 6). When `WORKFLOW.md` exists in the project, this section overrides the standalone Core Behavior (manual hand-offs, one-question-at-a-time), the Stage Gate Rule, Intake, Refinement and Cloudflare Deployment Setup below:
 
 - Do not re-run settled gates. Read them instead: `SCOPE.md` (what's in scope), `SITEMAP.json` (pages and section order, replaces deriving the sitemap from C1), `BRAND-KIT.md` (colors, fonts, buttons, icons; replaces the B1 question), `content/<slug>.json` (C1 content per page), `mocks/` (approved design mocks), and the locked `DESIGN.md` from `reference-clone`.
 - B2 is already done: `reference-clone` produced the locked `DESIGN.md` for both image and live-site references (live sites are screenshotted first). Skip the route question. If motion cues from a live reference are wanted, run `feel-creation` in analysis-only mode and apply its cues in the motion layer; never build the reference again.
 - Record the GHL (or backend) account, form and calendar IDs in `WORKFLOW.md` when provisioning them.
 - Your job here is to combine everything: stack (Next.js static export on Cloudflare Workers by default), GitHub repo, per-section components, the content swap per page (website-pass wrapper prompt), every page in `SITEMAP.json` including legal pages and 404, media, AGENTS.md/CLAUDE.md, and Cloudflare deployment.
-- Build with the full build prompt in `client-website-workflow/references/prompts.md`, and fix in layers (structure, motion, interaction, polish, performance) per `references/premium-standards.md`. Restyling a site another tool built: use the redesign-without-breaking prompt.
+- Build with the full build prompt in `references/prompts.md` (in the smart-website skill), and fix in layers (structure, motion, interaction, polish, performance) per `references/premium-standards.md`. Restyling a site another tool built: use the redesign-without-breaking prompt.
 - Apply each page's content JSON once, to its own route and section IDs only; keep shared header, footer and business schema from the homepage JSON.
 - Static export deploy: `output: 'export'`, Wrangler with assets from `out/`. Skip the OpenNext scaffold and `setup-cloudflare.mjs` for a static export. Do not connect Git auto-deploy to the production domain; deploy only to a protected, non-indexed preview (`X-Robots-Tag: noindex`). Production is phase 9.
 - Before the first commit, write `.gitignore` with `private/`, `.env*`, `docs/contract*` and `out/`, and move any private file into `private/`. Then the GitHub Repo bootstrap and `push-everything` (which stage everything) are safe; still read the staged list before each push.

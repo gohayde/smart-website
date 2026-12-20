@@ -1,7 +1,10 @@
 ---
 name: brand-kit
-description: Create a client brand kit (2 or 3 color combos, font pairs, button style, icon style, card and image style, logo placement) as one approval page, recommended by Claude, approved by Hadi first, then by the client. Uses impeccable and taste-skill for depth; never reveals the design reference to the client. Use when the user says brand kit, colors and fonts, color combos, font pairs, style direction, or client-website-workflow is at phase 3.
+description: Create a client brand kit (2 or 3 color combos, font pairs, button style, icon style, card and image style, logo placement) as one approval page, recommended by Claude, approved by Hadi first, then by the client. Uses impeccable and taste-skill for depth; never reveals the design reference to the client. Use when the user says brand kit, colors and fonts, color combos, font pairs, style direction, or /smart-website is at phase 3.
 ---
+
+> **/smart-website contract:** fonts must not come from the banned list in SKILL.md unless the client has a written exception. Hadi approves the kit as a picture; the `BRAND-KIT.md` file is never shown to him. Use `scripts/sheet.mjs` to check a batch of custom icons in one image (`SHEET_COLS`, `SHEET_BG` env options).
+
 
 # Brand Kit
 
@@ -29,7 +32,7 @@ Never show the reference to the client even in mode A. The kit page shows our de
    - Run `impeccable` (its shape and colorize guidance) to propose palettes with roles: background, surface, text, accent/CTA, border, plus success and error. Every text and button pair must pass WCAG AA contrast.
    - Use `taste-skill:design-taste-frontend` for art direction and `taste-skill:taste-style-*` for the matching world (photographic, type-led, etc.).
    - Ask Codex through the council skill (Ask level, blind, one call) for its own brand-kit direction from the same inputs, without the private reference. Keep the best ideas from both.
-   - Check every direction against `client-website-workflow/references/premium-standards.md`.
+   - Check every direction against `references/premium-standards.md` (in the smart-website skill).
 3. **Make 2 or 3 directions.** Each one has: a color combo with roles and hex values; a font pair (heading and body, from Google Fonts or the client's licensed fonts, never Inter unless asked); a button set (primary, secondary, ghost: radius, padding, weight, hover); an icon style (line or solid, stroke width, Phosphor by default, matching the build stack); a card style; an image direction (photo mood, crop, treatment); and a one-line personality.
 4. **Build `brand-kit.html`:** one page, one column per direction, live-rendered buttons, a sample hero headline in the real font, swatches with hex, icon row, card sample. No mention of the reference site or its brand.
 5. **Hadi first.** Show him the page and your recommendation with a one-line reason. Change it until he approves. Nothing goes to the client before that.
@@ -38,7 +41,7 @@ Never show the reference to the client even in mode A. The kit page shows our de
 
 ## Starter presets (a library, not a cage)
 Color combos: Clinical calm (off-white, deep teal, warm coral CTA) · Trust navy (white, navy, sky, amber CTA) · Earth premium (stone, olive, cream, terracotta) · Bold dark (near-black, white, one neon accent) · Warm local (cream, brick red, charcoal) · Fresh green (white, forest, lime CTA).
-Font pairs: Fraunces + Manrope · Instrument Serif + Geist · Space Grotesk + IBM Plex Sans · Archivo Black + Archivo · DM Serif Display + DM Sans · Sora + Source Sans 3.
+Font pairs (none from the banned list in SKILL.md; check the fonts are available on Fontsource): Fraunces + Public Sans · Newsreader + Work Sans · Archivo + Source Serif 4 · Bricolage Grotesque + IBM Plex Sans · DM Serif Display + Karla · Playfair Display + Nunito Sans. A client with a written exception in CONTEXT.md may use their fonts (Dr Ranen Rambrij: Instrument Serif + DM Sans).
 
 ## Gotchas
 - Numbers, buttons and nav slipping into a browser default font. Name the font for every element type in BRAND-KIT.md.

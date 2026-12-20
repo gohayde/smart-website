@@ -3,6 +3,9 @@ name: website-pass
 description: Turn one messy paste of raw business info (Google Maps, Instagram, menu/services, reviews, hours, prices, contact details) directly into a single, implementation-ready homepage content+layout+SEO JSON — no styling, no emojis, structure decided fresh from the niche, with per-section layout notes, schema markup, content rules, image requirements, and a missing-information checklist. Use whenever the user pastes raw/messy business info and wants "the json", a full content and layout json, website copy, a content JSON, a customization JSON for an existing page, or a from-scratch landing page starting with content. This single skill covers both fresh-build structure decisions and content generation for an already-locked sitemap — it replaces separate website-copy / homepage-content-json steps.
 ---
 
+> **/smart-website contract:** runs in phase 4 and writes `content/<slug>.json` per page (internal, never shown to Hadi). Content comes from the facts file and research, not pasted from the client.
+
+
 # Website Pass
 
 ## Purpose
@@ -34,7 +37,7 @@ Before deciding structure, check whether an existing homepage/project is availab
 - If the user has both a locked sitemap in `CONTEXT.md` and real existing components, prefer reading the real components — they're more precise than a written summary and may include mechanics (like a menu widget) that a text sitemap wouldn't fully capture.
 - `layout` fields in the output should describe the existing structure's actual shape when adapting to it (e.g. "menu section links to existing menu-widget modal, not inline list") rather than a generic invented layout description.
 
-## Per-page mode (inside client-website-workflow)
+## Per-page mode (inside /smart-website)
 
 When `SITEMAP.json` and `docs/onboarding.json` exist in the project, run in per-page mode. Per-page mode overrides the Workflow intake steps and Existing Layout Adaptation below (no paste request, no keep-or-replace question):
 

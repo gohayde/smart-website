@@ -1,16 +1,16 @@
 ---
 name: stack-migrate
-description: Convert/migrate an existing project (any stack — CRA, Vite+React, plain HTML, Next Pages Router, etc.) into the standard architecture — Next.js App Router, React, TypeScript, Tailwind CSS, shadcn/ui, Radix UI, Lucide icons, Framer Motion, GSAP + ScrollTrigger, Lenis smooth scroll — and set it up for Cloudflare Workers deployment. Use when the user says "migrate this to our stack", "convert to Next.js", "set up the standard architecture", "port this project", or names this specific stack combination.
+description: Convert/migrate an existing project (any stack — CRA, Vite+React, plain HTML, Next Pages Router, etc.) into the standard architecture — Next.js App Router, React, TypeScript, Tailwind CSS, shadcn/ui, Radix UI, Phosphor icons, Framer Motion, GSAP + ScrollTrigger, Lenis smooth scroll — and set it up for Cloudflare Workers deployment. Use when the user says "migrate this to our stack", "convert to Next.js", "set up the standard architecture", "port this project", or names this specific stack combination.
 ---
 
 # Stack Migrate
 
-> **Where this fits:** part of the GoHayde `client-website-workflow`. Phase 6, only when an existing client site must move onto the standard stack before the rebuild. In workflow mode, skip section 5's OpenNext setup: check the site can be a static export and hand off to `setup-website-project`'s preview deploy. If it needs server features, stop and raise it as a scope decision.
+> **Where this fits:** part of `/smart-website`. Phase 6, only when an existing client site must move onto the standard stack before the rebuild. In workflow mode, skip section 5's OpenNext setup: check the site can be a static export and hand off to `setup-website-project`'s preview deploy. If it needs server features, stop and raise it as a scope decision.
 
 Converts a project to this target architecture:
 
 **Frontend**: Next.js App Router, React, TypeScript, Tailwind CSS, Next.js file-based routing
-**UI**: shadcn/ui, Radix UI, Lucide icons
+**UI**: shadcn/ui, Radix UI, Phosphor icons
 **Motion**: Framer Motion (default/premium animation), GSAP + ScrollTrigger (heavier scroll effects), Lenis (smooth scroll)
 **Deployment**: Cloudflare Workers
 
@@ -48,11 +48,11 @@ For small/simple projects, proceed directly without stopping to ask, per the gen
 - Replace CSS modules / styled-components / plain CSS with Tailwind utility classes. For genuinely complex one-off styles that don't fit utilities, keep a minimal global CSS file — don't force everything into `className` soup.
 - Remove the old styling library's dependency and build config once migration of a component is verified visually.
 
-## 3. UI: shadcn/ui + Radix UI + Lucide
+## 3. UI: shadcn/ui + Radix UI + Phosphor
 
 - Init shadcn/ui (`npx shadcn@latest init`), matching the existing color scheme/theme where possible (ask the user for light/dark default and base color if not obvious from the source project).
 - Map existing UI primitives (buttons, dialogs, dropdowns, tooltips, etc.) to the shadcn/ui equivalents backed by Radix. Don't hand-roll primitives shadcn already provides.
-- Replace any existing icon set with `lucide-react`.
+- Replace any existing icon set with `@phosphor-icons/react`.
 - Only add the specific shadcn components actually used by the project (`npx shadcn add <component>`) — don't bulk-install the entire registry.
 
 ## 4. Motion

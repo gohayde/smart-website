@@ -5,7 +5,7 @@ description: Start the current project's local dev server on a random free port 
 
 # locallink
 
-> **Where this fits:** part of the GoHayde `client-website-workflow`. Utility for any phase: quick local preview link.
+> **Where this fits:** part of `/smart-website`. Utility for any phase: quick local preview link.
 
 Give the user a working `http://localhost:<random-port>` link for the **current project** (the project in the current working directory / open workspace) and open it in their default browser.
 

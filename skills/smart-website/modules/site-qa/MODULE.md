@@ -1,7 +1,10 @@
 ---
 name: site-qa
-description: One full internal QA pass on a built website before any client sees it - impeccable critique and audit, taste pass, harden stress test, polish, performance and accessibility, Chrome checks on desktop and phone, form tests, and a Codex fresh-eyes review through council. Writes qa/QA-REPORT.md with a pass or fail verdict. Use when the user says site QA, QA this site, check everything, is it ready for the client, verify the site, or client-website-workflow is at phase 7.
+description: One full internal QA pass on a built website before any client sees it - impeccable critique and audit, taste pass, harden stress test, polish, performance and accessibility, Chrome checks on desktop and phone, form tests, and a Codex fresh-eyes review through council. Writes qa/QA-REPORT.md with a pass or fail verdict. Use when the user says site QA, QA this site, check everything, is it ready for the client, verify the site, or /smart-website is at phase 7.
 ---
+
+> **/smart-website contract:** this module is the single QA pass of phase 8. Phase 8 does not run impeccable audit, polish, harden, the taste pass or hunt-hidden-errors separately; this module calls each of them once. Run it on the exact build Hadi approved, record the build version, and re-run only the affected checks after a fix. Lighthouse mobile is measured here (Home and one service page) and reported as a lab result.
+
 
 # Site QA
 
@@ -11,7 +14,7 @@ Nothing goes to the client until this passes. Run checks in this order; fix requ
 `npm run build` passes with no errors. Start the site. Every `content` and `legal` page in `SITEMAP.json` loads with no console errors and no broken links (crawl internal links). A made-up URL shows the designed 404 page with HTTP status 404 (check on the deployed preview).
 
 ## 2. Design review (skills by name)
-Score every page against the premium checklist and the five first-impression tests in `client-website-workflow/references/premium-standards.md`.
+Score every page against the premium checklist and the five first-impression tests in `references/premium-standards.md` (in the smart-website skill).
 1. `impeccable critique` on Home and one inner page.
 2. `taste-skill:design-taste-frontend` critique: anything generic or AI-looking (default gradients, emoji icons, identical card grids, filler copy).
 3. `impeccable audit`: tokens used vs `DESIGN.md` (no stray hex values or fonts), spacing scale, type scale.

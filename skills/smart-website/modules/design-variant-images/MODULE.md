@@ -6,7 +6,7 @@ description: >-
 
 # Design Variant Images
 
-> **Where this fits:** part of the GoHayde `client-website-workflow`. Phase 5 (design mocks) alternative: use it when Hadi wants several visual directions for a section before `design-mocks` commits to full pages.
+> **Where this fits:** part of `/smart-website`. Phase 5 (design mocks) alternative: use it when Hadi wants several visual directions for a section before `design-mocks` commits to full pages.
 
 Create multiple isolated design image variants before committing to one design direction. Use this for inspiration-led website section testing, especially hero sections for client website previews.
 

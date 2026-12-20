@@ -5,7 +5,7 @@ description: Scan a project folder for junk (build artifacts, tool scratch outpu
 
 # Cleanse Repo
 
-> **Where this fits:** part of the GoHayde `client-website-workflow`. Phase 7 (internal QA): clean the repo before the client preview and again before launch.
+> **Where this fits:** part of `/smart-website`. Phase 7 (internal QA): clean the repo before the client preview and again before launch.
 
 Clean up a messy project directory: remove junk, keep real work, never destroy something recoverable without asking. There is often no git safety net in these folders, so treat every ambiguous file as "ask, don't guess."
 

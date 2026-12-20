@@ -51,6 +51,3 @@ A detailed prompt names:
 ## AI slop to avoid
 Default purple or blue gradients, emoji as icons, three identical feature cards, vague claims ("quality you can trust"), stock handshake photos, centered everything, every section the same height, fake stats.
 
-## Sources to mine later
-- Esker Designs prompt library: https://www.eskerdesigns.com/yt/prompt-library/thank-you/ (prompts to compare against ours)
-- Hadi's two downloaded design courses (see the design-learning plan in project memory)

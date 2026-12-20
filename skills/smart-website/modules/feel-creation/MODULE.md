@@ -5,7 +5,7 @@ description: Analyze a live inspiration website, screen recording, uploaded vide
 
 # Feel Creation
 
-> **Where this fits:** part of the GoHayde `client-website-workflow`. Phase 6 (build) when the reference is a live website or screen recording. For a still image, use `reference-clone`.
+> **Where this fits:** part of `/smart-website`. Phase 6 (build) when the reference is a live website or screen recording. For a still image, use `reference-clone`.
 
 Recreate the experience system of a reference website for a new brand. Preserve the structural and behavioral grammar; replace the identity, content, assets, and visual expression.
 
