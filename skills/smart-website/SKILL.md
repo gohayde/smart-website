@@ -40,6 +40,8 @@ Confirm web search and Firecrawl, Chrome control, Node, Impeccable and Taste ski
 Every finished site is saved as a template in `templates/` at the end (phase 9).
 
 ### 2. Facts and reference (silent research)
+**Info block (fill what you know, blank is fine; anything blank is researched, never asked):** business name as branded, industry, client website, Google Business Profile link, phone, full address, primary city, owner first name, Google rating, total review count, brand color hex, services (or "research"), anything to say or avoid. Do not ask mid-run. State all assumptions once, in the handoff.
+**Always make a light tint of the brand color (about 7% alpha) for soft backgrounds.**
 **Reference button question:** "Do you have a reference?" Yes, I have an image or link (Recommended when he has one) / No, create from scratch / Show me options from the best competitors.
 - **Reference lane:** as below.
 - **No-reference lane ("from scratch"):** there is nothing to copy, so the research makes the direction. Do the same silent research, then build a **direction brief** instead of a breakdown: (a) the one idea only this business has (its story, place, method, proof), (b) what the visitor came to do and the single main action, (c) 3 sites in the same trade and 3 from outside the trade found with Firecrawl, for ideas only, never copied, (d) one palette, two fonts, one radius and one hero idea, each chosen on purpose with a reason. Offer three hero mock options (popup A) built from the brief. The score loop in phase 7 then scores against the **direction brief, the course rules and the approved mock** instead of a reference image.
@@ -83,6 +85,10 @@ This is also how Hadi's eye improves: every round names what is off and why.
 - `/impeccable polish`, `audit` (phone, keyboard, speed, contrast), `clarify` (words), `harden` (long text, empty states, failures).
 - `modules/site-qa/MODULE.md` then `modules/hunt-hidden-errors/MODULE.md` ("there are at least N hidden errors"; one council pass).
 - Local SEO and AEO: titles under 60 characters, descriptions 150 to 160, clean slugs, alt text, LocalBusiness schema (most specific type), Service and FAQ schema, click-to-call. Preview link: `modules/locallink/MODULE.md`. Launch and SEO checklist: `modules/launch-site/MODULE.md` (the website parts only).
+- **Leftover sweep:** search every page and component for `[` placeholders, "Lorem ipsum", `$[PRICE]`, any previous client's name, city, phone or tracking ID. Fix all before handoff.
+- **Reviews:** real Google reviews only, exact text, first name. Fewer than three 5-star reviews found: leave the section out and say so. Never fill it.
+- **Service and city page recipe:** keyword H1, short intro, three sub-services, why choose us, areas served, call link (`tel:`), four local FAQs. One page per service. A city page only if it can be truly local (that town's own facts), never a copy with the city swapped.
+- **Schema detail:** most specific business type, with name, url, phone, address, areaServed (city plus nearby), hours if known, founder, and a service list. Add Service and FAQ schema. Image is the client's logo URL.
 - `/impeccable document` writes `DESIGN.md`. `/impeccable extract` pulls shared components.
 - Chrome control: open the local preview, check every link and the form flow end to end at 3 widths.
 
