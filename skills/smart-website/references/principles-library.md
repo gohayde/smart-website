@@ -24,3 +24,5 @@ Rules:
 - Skip a question only when onboarding already answered it. Say so and confirm in one line.
 - Booking, payment and form backends follow the backend chosen in phase 3 (WhatsApp, GHL or Digital Home).
 - Same idea for other industries: swap the six for the equivalent proof, booking and pricing questions (for example estimates and project galleries for contractors).
+
+- **Interactive 3D object (default idea for body, product or place topics):** offer a clickable 3D model (for example a spine or a building). Lazy-loaded, flat fallback image, keyboard access, no autoplay under reduced motion, frame rate tested on a real phone.

@@ -1,0 +1,39 @@
+#!/usr/bin/env node
+// Phase 0 tool check. Resolves every sub-skill and command the workflow depends on, runs a no-op where possible, records what it found
+// in private/tools.json, and prints the "Council seats:" line for WORKFLOW.md. Required tool missing: exit 1 (stop). Optional missing: the
+// fallback is recorded and must be written into WORKFLOW.md and the handoff.
+//   node check-tools.mjs [--out private/tools.json]      env SW_SKILL_DIRS=dir1:dir2 adds skill folders to search
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { join } from 'node:path';
+import { homedir } from 'node:os';
+const out = (i => i > -1 ? process.argv[i + 1] : 'private/tools.json')(process.argv.indexOf('--out'));
+const roots = [join(homedir(), '.claude/skills'), join(homedir(), '.claude/plugins'), join(process.cwd(), '.claude/skills'), ...(process.env.SW_SKILL_DIRS || '').split(':').filter(Boolean)];
+const walk = (d, depth = 0, o = []) => { if (!existsSync(d) || depth > 6) return o; for (const f of readdirSync(d)) { if (f === 'node_modules' || f === '.git') continue; const p = join(d, f); let st; try { st = statSync(p); } catch { continue; } if (st.isDirectory()) walk(p, depth + 1, o); else if (/^SKILL\.md$/i.test(f)) o.push(p); } return o; };
+const skills = roots.flatMap(r => walk(r)).map(p => { const t = readFileSync(p, 'utf8'); return { path: p, name: ((t.match(/^name:\s*(.+)$/m) || [])[1] || '').trim(), text: t }; });
+const find = n => skills.find(s => s.name === n || s.name.endsWith(':' + n) || s.path.split('/').includes(n));
+const res = { when: new Date().toISOString(), skills: {}, scripts: {}, seats: {}, missingRequired: [], missingOptional: [] };
+const version = s => ((s.text.match(/^version:\s*(.+)$/m) || [])[1] || 'unknown').trim();
+const imp = find('impeccable');
+if (!imp) res.missingRequired.push('impeccable (design boss)'); else {
+  res.skills.impeccable = { path: imp.path, version: version(imp), commands: {} };
+  for (const c of ['init', 'shape', 'document', 'extract', 'critique', 'polish', 'audit', 'harden', 'clarify', 'detect']) { const ok = new RegExp('\\b' + c + '\\b', 'i').test(imp.text); res.skills.impeccable.commands[c] = ok; if (!ok) (['detect'].includes(c) ? res.missingOptional : res.missingRequired).push(`impeccable ${c}`); }
+}
+const taste = find('design-taste-frontend') || find('taste-skill');
+const hall = skills.find(s => /hallmark/i.test(s.path)); const hs = hall ? join(hall.path, '..', 'scripts/sloplint.mjs') : null;
+if (taste) res.skills.taste = { path: taste.path, version: version(taste) }; if (hall && hs && existsSync(hs)) res.scripts.hallmark = { path: hs };
+if (!taste && !(res.scripts.hallmark)) res.missingRequired.push('one checker: Hallmark sloplint.mjs or Taste skill'); else if (!res.scripts.hallmark) res.missingOptional.push('hallmark sloplint.mjs (fallback: Taste gate)');
+const has = (cmd, args = ['--version']) => { const r = spawnSync(cmd, args, { encoding: 'utf8' }); return r.status === 0 ? (r.stdout || r.stderr).split('\n')[0].trim() : null; };
+res.scripts.node = has('node'); if (!res.scripts.node) res.missingRequired.push('node');
+res.scripts.playwright = has('node', ['-e', "require('playwright');console.log('ok')"]); if (!res.scripts.playwright) res.missingOptional.push('playwright (fallback: Chrome control only; audit-page.mjs cannot run)');
+res.scripts.lighthouse = has('npx', ['--no-install', 'lighthouse', '--version']); if (!res.scripts.lighthouse) res.missingOptional.push('lighthouse (install on first use)');
+res.scripts.ffmpeg = has('ffmpeg', ['-version']); res.scripts.gh = has('gh');
+// Council seats
+for (const [seat, bins] of Object.entries({ codex: ['codex'], gemini: ['gemini', 'agy'] })) { let v = null, bin = null; for (const b of bins) { v = has(b); if (v) { bin = b; break; } } res.seats[seat] = v ? { ok: true, bin, version: v } : { ok: false }; }
+if (!res.seats.codex.ok) res.missingOptional.push('council seat codex (fallback: HTML mocks by hand; images cannot be generated, ask Hadi once)');
+if (!res.seats.gemini.ok) res.missingOptional.push('council seat gemini (fallback: Codex or Claude fills the seat; never promise a Gemini hand-off)');
+mkdirSync('private', { recursive: true }); writeFileSync(out, JSON.stringify(res, null, 2) + '\n');
+console.log('Council seats: ' + Object.entries(res.seats).map(([k, v]) => `${k} ${v.ok ? 'ok' : 'missing'}`).join(', '));
+if (res.missingOptional.length) console.log('Optional missing (write each fallback in WORKFLOW.md and the handoff):\n- ' + res.missingOptional.join('\n- '));
+if (res.missingRequired.length) { console.log('REQUIRED MISSING, STOP:\n- ' + res.missingRequired.join('\n- ')); process.exit(1); }
+console.log('tool check ok, saved to ' + out);

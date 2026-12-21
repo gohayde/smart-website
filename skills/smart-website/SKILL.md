@@ -21,6 +21,7 @@ Read `references/stack-and-state.md` before phase 0. It holds the stack, file ch
 - **Precedence of locked decisions:** the full order is in `references/stack-and-state.md`. In short: Hadi change log, these rules, `SCOPE.md`, `SITEMAP.json`, brand kit and `DESIGN.md`, the reference or base, the approved mock, then module text. No later step overrides an earlier lock without a written change in the log.
 - **Forms, always, in every project:** one question at a time, a progress bar at the top, an inline thank-you at the end (no redirect). Every form, including contact, booking and quote forms.
 - **CTA text is a marketing action, never the channel.** Write "Book your visit", "Get your free quote", "Claim your discount" and so on; the destination (WhatsApp, phone, form) is the adapter's job and may show as a small secondary line. Never label a button "WhatsApp" or "Call" alone.
+- **Regulated trades:** never state a regulation from memory; read the official text first (`references/regulated-trades.md`).
 - **Never invent** reviews, ratings, prices, awards, credentials or guarantees. Mark any assumed fact on the page and in the handoff. Regulated trades (medical, legal, dental, financial): follow local ad rules (Dubai: DHA), no outcome claims, no unearned "specialist".
 - **Never publish.** Preview only. No deploy, DNS or go-live until Hadi says yes for that exact version.
 - **Banned fonts** unless the client has a written exception in `CONTEXT.md`: Inter, Geist, Poppins, Space Grotesk, Plus Jakarta Sans, Manrope, DM Sans, Outfit, Sora, Instrument Serif. Dr Ranen Rambrij has an exception: Instrument Serif + DM Sans.
@@ -31,13 +32,62 @@ Read `references/stack-and-state.md` before phase 0. It holds the stack, file ch
 - Passwords and logins are never typed or committed. Raw client material goes in `private/`, git-ignored before the first commit.
 - Every project has interlinked context files: `AGENTS.md` (hub with a file map), `CLAUDE.md` (`@AGENTS.md`), `CONTEXT.md`, `PRODUCT.md`, `DESIGN.md`, `WORKFLOW.md`.
 
+## Receipts: nothing ran unless a receipt says so
+
+Every sub-skill and script a phase relies on leaves a receipt: `node scripts/run-skill.mjs`. Receipts live in `private/receipts/`, record skill, command, version, args, start and end, files read and files written with SHA-256, and exit status. `gate.mjs` checks the receipts a phase needs and re-hashes the outputs. A missing receipt fails the gate. A file edited by hand after its receipt fails the gate (`hash differs`); the only way forward is the owner skill again, or a new receipt with `--reason`, which is listed as a hand edit in `gate.mjs status` and the handoff. `gate.mjs done <n> --backfill "<reason>"` exists for emergencies: it stamps BACKFILLED, NOT VERIFIED in red, and a project with any backfilled gate cannot reach phase 9. Never say a step ran unless its receipt exists; `gate.mjs status` prints receipts per phase.
+
+**How to call a sub-skill (slash skills such as Impeccable run in the agent, so there are three steps):**
+1. `node scripts/run-skill.mjs --begin <skill> <command> --id <receipt-id>`
+2. Run the sub-skill with the Skill tool (never freehand, never by typing its output file yourself).
+3. `node scripts/run-skill.mjs <skill> <command> --id <receipt-id> --writes <outputs> --version <skill version from private/tools.json>`; refused if an output is missing or older than step 1.
+Scripts run in one step: `node scripts/run-skill.mjs smart-website <name> --id <receipt-id> --exec "node scripts/<script>.mjs ..." [--writes ...]`. A failed run writes a failed receipt that gates ignore. Honest limit: a receipt proves the outputs were produced inside the recorded window and are unchanged; the gate's schema, lint and measurement checks catch the rest.
+
+## One owner per job (two skills never own the same output)
+| Job | Owner | Command | Output | Receipt id |
+| --- | --- | --- | --- | --- |
+| Tool and seat check | smart-website | `scripts/check-tools.mjs` | `private/tools.json` | `tool-check` |
+| Product context | Impeccable | `init` | `PRODUCT.md` | `impeccable-init` |
+| Brief for the site, then for each page | Impeccable | `shape` | `private/SHAPE-site.md`, `private/SHAPE-<slug>.md` | `impeccable-shape-site`, `impeccable-shape-<slug>` |
+| Design system file | Impeccable | `document` | `DESIGN.md` (+ `.impeccable/design.json`) | `impeccable-document` |
+| Tokens in code | Impeccable | `extract` | `src/styles/tokens.css` | `impeccable-extract` |
+| Critique | Impeccable | `critique` | `private/critique-N.md` | `critique-N` |
+| Detector | Impeccable | `detect` | `private/detect-N.json` | `detect-N` |
+| Polish, harden, clarify | Impeccable | `polish`, `harden`, `clarify` | build files | `impeccable-polish`, `-harden`, `-clarify` |
+| Slop checker (ONE) | Hallmark `sloplint.mjs` or Taste gate | its own command | `private/checker.md` | `checker` |
+| Competitors, brief | smart-website | research | `private/COMPETITORS.md`, `brief.md` | `research-competitors` |
+| Sitemap, content, section map | modules `sitemap-builder`, `website-pass` | instructions only | `SITEMAP.json`, `content/*.json`, `SECTION-MAP.json` | `sitemap-builder`, `website-pass` |
+| Images, icons, 3D | council hand-off to Codex | `scripts/council-gate.mjs` | `private/ASSET-MANIFEST.json` | `assets`, `mock-images` |
+Modules never call these commands; they are plain instructions. The order lives only in the phase list below.
+
+## Tone and replies
+- The first reply to any message is 20 words or fewer and names the first step.
+- Plain short English. Cards ask one question. A yes covers only the exact version shown (the gate stores file hashes of what he approved; a changed file voids the yes).
+- Before and after: show crops with three plain lines (what was off, what changed, why it looks better).
+- Keep an honest log in `WORKFLOW.md`, including a `## What we skipped and why` section. It must be empty at handoff.
+- Preview servers: start with `setsid nohup <cmd> > private/server.log 2>&1 &` and re-check the port before every screenshot; a dead server produced stale pictures twice.
+
 ## How to ask
 
 Button questions (up to 4 per popup, 2 to 4 buttons, my pick first, marked "(Recommended)"). Research first so the buttons are real answers. Never ask what you can find yourself. Ask business questions **one at a time**. No popup tool: short numbered questions. After the confirm gate in phase 4, ask nothing except the visual approvals. State all assumptions once, in the handoff.
 
 ## Phases
 
-**Gate protocol (hard, no exceptions).** Every phase ends with `node scripts/gate.mjs done <n>` and begins with `node scripts/gate.mjs check <n>`. The script verifies the phase output files exist and are valid, appends to `private/phase-log.jsonl` and `WORKFLOW.md`, and refuses a later phase until every earlier one is logged done. If a gate is closed, do the missing work; never skip or edit the log by hand. Phase 0 and 1 are logged the same way (`done 0`, `done 1 --lane base|reference|scratch`). Run `gate.mjs status` to see where the project stands and tell Hadi in one line.
+**Gate protocol (hard, no exceptions).** Every phase ends with `node scripts/gate.mjs done <n>` and begins with `node scripts/gate.mjs check <n>`. Every gate has five parts: required receipts, required files with schema checks, measurable checks, a named human approval where needed (exact version, stored as file hashes) and a log entry with the commit hash. The script verifies the receipts and the phase output files and re-hashes them, appends to `private/phase-log.jsonl` and `WORKFLOW.md`, and refuses a later phase until every earlier one is logged done. If a gate is closed, do the missing work; never skip or edit the log by hand. Phase 0 and 1 are logged the same way (`done 0`, `done 1 --lane base|reference|scratch`). Run `gate.mjs status` to see where the project stands and tell Hadi in one line.
+
+### Receipts each phase needs (the full order, in one place)
+`R` = `node scripts/run-skill.mjs`. For a slash sub-skill use the three-step form (begin, run, finish). For a script use `--exec`.
+| Phase | Receipts (id: what makes it) |
+| --- | --- |
+| 0 | `tool-check`: `R smart-website tool-check --id tool-check --exec "node scripts/check-tools.mjs" --writes private/tools.json`. Stop if a required sub-skill or command is missing. Write the `Council seats:` line and every optional fallback in `WORKFLOW.md`. |
+| 1 | `lane`: the lane answer (`R smart-website lane --id lane --exec "echo <lane>"`). "Home first" is a lane: write `Scope: home-first` in `SCOPE.md`; gates then cover Home only and the other pages go to `private/later.md`. |
+| 2 | `research-competitors` (writes `private/COMPETITORS.md`, at least 3 ranked sites), `reference-breakdown` (reference lane; `BREAKDOWN.md` table of every section: job, surface, spacing, plus band colours, stagger, gaps, button style, footer structure, review layout, FAQ open colours, keep/change/drop). `brief.md` schema: business, audience, services, fees, hours, main action, constraints, assumptions. |
+| 3 | In this order: `impeccable-init` (PRODUCT.md), `impeccable-shape-site` (private/SHAPE-site.md), `style-sheet-image` (picture of tokens, every button fill and state, chips, cards, form step, header, footer, motion timings), `impeccable-document` (DESIGN.md with a `tokens:` frontmatter, the source of truth). Ban list, radius pair and hex-outside-tokens are checked by `lint-tokens`. Approval: `done 3 --approved "<version>"` stores the picture hash. |
+| 4 | `sitemap-builder`, `website-pass` (content JSON, `references/content-json-prompt.md`), `rhythm` (`R smart-website rhythm --id rhythm --exec "node scripts/check-cohesion.mjs rhythm" --writes RHYTHM.md`). `SECTION-MAP.json` rows carry `word_budget` and `elements`. Required-sections checklist signed off. |
+| 5 | `mock-images` (council to Codex, one batch), `assets` (every card slot filled), `approval` (hashes of the mocks, per-section side-by-side images in `private/sbs/` at 1440 and 390, rhythm strip). A changed section order or count voids the approval. |
+| 6 | `impeccable-shape-<page>` for every page, `impeccable-extract`, `build`, `lint-tokens`. Also no console errors and no overflow at 1440 and 390. |
+| 7 (each round N) | `detect-N` (output `private/detect-N.json`, each finding fixed or accepted with a reason), `audit-page-N`, `critique-N`, `score-N` (`private/score-N.md`, cohesion lines), `check-rhythm-N`, `check-buttons-N`, `lint-tokens-N`. |
+| 8 | In this order: `impeccable-polish`, `impeccable-harden`, `impeccable-clarify` (all code changes), `lint-tokens-final`, `checker` (ONE: Hallmark or Taste), `lighthouse`, `contact-test`, `export` (private/EXPORT.json and `private/export-shots/` of that exact export). `modules/site-qa` and `modules/hunt-hidden-errors` are checklists read during these steps; they call nothing. |
+| 9 | `handoff` (`HANDOFF.md` lists accepted findings, assumptions, open client items, hand edits, and every skipped or backfilled step, which must be none). |
 
 State lives in `WORKFLOW.md` (schema in `references/stack-and-state.md`). Resume at the first incomplete gate. Tell Hadi in one line which phase and what happens next.
 
@@ -88,7 +138,7 @@ Run `node scripts/gate.mjs check 5` first.
 
 ### 6. Build
 Run `node scripts/gate.mjs check 6` first.
-Use `/impeccable design` with the right mode, `SECTION-MAP.json`, the approved mock, `BREAKDOWN.md` or `DIRECTION-BRIEF.md`, the course rules, and the content files. Project setup, tokens, chrome and Cloudflare config come from `modules/setup-website-project` under the contract at its top. Build **all pages**, in layers, never mixed in one prompt: structure, motion, interaction, polish, performance. Build independent sections and service pages in parallel once tokens and chrome are locked. Write copy in ordinary words (taste-copywriting style). Wire the `lib/contact` adapter and its events. Pass the layer exit checks in `references/stack-and-state.md` before the next layer starts. Use only surface and palette tokens (`node scripts/check-cohesion.mjs tokens` must pass), the one grid and the one card component, and run `node scripts/preview-check.mjs` before every push. Use the locked section map; content that has no fitting section is resolved with Hadi's mock, not improvised. Stop and tell Hadi if a phase passes its time budget; do not loop.
+Use `/impeccable design` with the right mode, `SECTION-MAP.json`, the approved mock, `BREAKDOWN.md` or `DIRECTION-BRIEF.md`, the course rules, and the content files. Project setup, tokens, chrome and Cloudflare config come from `modules/setup-website-project` under the contract at its top. Run `/impeccable shape` for each page first (receipt `impeccable-shape-<page>`). Build **all pages**, in layers, never mixed in one prompt: structure, motion, interaction, polish, performance. Build independent sections and service pages in parallel once tokens and chrome are locked. Write copy in ordinary words (taste-copywriting style). Wire the `lib/contact` adapter and its events. Pass the layer exit checks in `references/stack-and-state.md` before the next layer starts. Use only surface and palette tokens (`node scripts/check-cohesion.mjs tokens` must pass), the one grid and the one card component, and run `node scripts/preview-check.mjs` before every push. Use the locked section map; content that has no fitting section is resolved with Hadi's mock, not improvised. Stop and tell Hadi if a phase passes its time budget; do not loop.
 
 ### 7. Score and fix loop (the practice loop)
 Run `node scripts/gate.mjs check 7` first; finish with `gate.mjs done 6` after the build and `done 7` after exit rules pass.
@@ -101,7 +151,7 @@ Read `references/scoring-rubric.md`. Each round:
 Show Hadi the **visual** before and after crops with three plain lines (what was off, what changed, why it looks better). This is how his eye improves.
 
 ### 8. Finish (one pipeline, each check once, on one export)
-Order: (a) all code-changing work first: `modules/site-qa` (calls `/impeccable polish`, `audit`, `clarify`, `harden` and `modules/hunt-hidden-errors` once each, with one council pass), then `/impeccable extract` and the final `/impeccable document` update of `DESIGN.md` (it already exists, seeded in phase 5). (b) Cut the final export and record its id (commit or build hash). (c) Verify that export, once each:
+Order: (a) all code-changing work first, in the order of the phase 8 receipts: `/impeccable polish`, `harden`, `clarify`, each with its receipt, using `modules/site-qa` and `modules/hunt-hidden-errors` as checklists (one council pass for the hidden-error hunt, through `scripts/council-gate.mjs`), then `/impeccable extract` and a final `/impeccable document` receipt with `--reason` if `DESIGN.md` must change. (b) Cut the final export and record its id (commit or build hash). (c) Verify that export, once each:
 1. The one checker (Hallmark linter or Taste gate, not both). Fix every Floor failure; any fix makes a new export, so rerun only the affected checks.
 2. **Leftover sweep:** every page and component for `[` placeholders, "Lorem ipsum", `$[PRICE]`, any previous client's name, city, phone or tracking ID.
 3. **Local-search readiness** on the static export, as defined in `references/stack-and-state.md` (route inventory, links, unique titles and descriptions, fact-backed schema, canonicals, preview is `noindex`). Details in `modules/launch-site` (website parts only).
@@ -137,6 +187,9 @@ Detailed sub-processes, read when their phase starts. They are plain files (`MOD
 
 - `references/stack-and-state.md`: stack, state, file chain, contact adapters, tools, time budgets, template export.
 - `references/principles-library.md`: open library of feature questions; Hadi adds new principles over time.
+- `references/regulated-trades.md`: verified rules for medical, dental, legal and financial trades; never state a rule from memory.
+- `references/wording-rules.md`, `references/build-lessons.md`, `references/council-rules.md`: banned UI words, the Rambrij build lessons with their checks, and the Codex/Gemini hand-off rules.
+- `scripts/run-skill.mjs`, `check-tools.mjs`, `lint-tokens.mjs`, `check-rhythm.mjs`, `check-buttons.mjs`, `council-gate.mjs`: receipts, tool check, token and wording lint, rendered rhythm check, button and accent check, hand-off gate.
 - `references/cohesion.md`: the cohesion rules (rhythm map, surface tokens, one grid, one card, states, fluff budget, cut-first, required sections, asset-per-card).
 - `references/reviews-pattern.md`: the reviews data, consent and hiding rules.
 - `scripts/check-cohesion.mjs`, `scripts/preview-check.mjs`: cohesion checks and the per-push check.

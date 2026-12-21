@@ -1,0 +1,47 @@
+#!/usr/bin/env node
+// Token and wording lint. Run in phases 6, 7 and 8 (receipt id lint-tokens). Exit 1 on any failure.
+//   node lint-tokens.mjs [--src src] [--content content] [--design DESIGN.md]
+// Fails on: raw hex outside :root (and outside the token file); more than two font families; border-radius other than the declared
+// pair (var(--radius-surface), var(--radius-control)), 0, 50% or full-round values; inline colour in markup; spacing values off the scale
+// (use var(--space-*) or 0/auto/%); DESIGN.md frontmatter tokens that differ from the CSS :root; banned UI words in content and markup.
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, extname } from 'node:path';
+const arg = (n, d) => { const i = process.argv.indexOf(n); return i > -1 ? process.argv[i + 1] : d; };
+const src = arg('--src', 'src'), contentDir = arg('--content', 'content'), design = arg('--design', 'DESIGN.md');
+const problems = [];
+const walk = (d, o = []) => { if (!existsSync(d)) return o; for (const f of readdirSync(d)) { if (f === 'node_modules' || f.startsWith('.')) continue; const p = join(d, f); statSync(p).isDirectory() ? walk(p, o) : o.push(p); } return o; };
+const files = walk(src).filter(f => ['.css', '.scss', '.astro', '.tsx', '.jsx', '.vue', '.svelte', '.html'].includes(extname(f)));
+const hex = /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b/g;
+const fams = new Set(); const rootVars = {};
+for (const f of files) {
+  const txt = readFileSync(f, 'utf8');
+  // collect :root custom properties (the token definitions)
+  for (const m of txt.matchAll(/:root\s*\{([^}]*)\}/g)) for (const v of m[1].matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) rootVars[v[1]] = v[2].trim().toLowerCase();
+  const stripped = txt.replace(/:root\s*\{[^}]*\}/g, m => '\n'.repeat((m.match(/\n/g) || []).length));
+  stripped.split('\n').forEach((l, i) => {
+    const at = `${f}:${i + 1}`;
+    if (/^\s*(\/\/|\/\*|\*)/.test(l) || /href=["']#|url\(#/.test(l)) return;
+    const hm = l.match(hex); if (hm && /(color|background|border|fill|stroke|shadow|gradient|outline)/i.test(l)) problems.push(`${at} raw colour ${hm[0]} outside :root; use a token`);
+    const ff = l.match(/font-family\s*:\s*([^;}]+)/i); if (ff && !/var\(/.test(ff[1])) ff[1].split(',').map(s => s.replace(/["']/g, '').trim().toLowerCase()).filter(s => s && !/^(serif|sans-serif|monospace|system-ui|inherit|ui-\w+|-apple-system|blinkmacsystemfont)$/.test(s)).slice(0, 1).forEach(x => fams.add(x));
+    const br = l.match(/border-radius\s*:\s*([^;}]+)/i); if (br) { const v = br[1].trim(); if (!/^(var\(--radius-(surface|control)\)(\s+var\(--radius-(surface|control)\))*|0|0px|50%|9999px|999px|100%|inherit|none)$/i.test(v)) problems.push(`${at} border-radius "${v}" is not the declared pair (--radius-surface, --radius-control), 0 or full round`); }
+    const sp = l.match(/(?:^|[\s;{"'])(padding|margin|gap|row-gap|column-gap)(?:-(?:top|bottom|left|right|inline|block))?\s*:\s*([^;}"']+)/i); if (sp) { const v = sp[2].trim(); if (/\d(px|rem|em)\b/.test(v) && !/var\(--space/.test(v) && !/^0(px)?$/.test(v)) problems.push(`${at} ${sp[1]} "${v}" is off the spacing scale; use var(--space-1..4)`); }
+    if (/style=["'][^"']*(color|background)\s*:/i.test(l)) problems.push(`${at} inline colour in markup; use a token class`);
+    if (/>\s*(Pages|Click here|Submit)\s*</i.test(l) || /\b(?:aria-label|title)="(Pages|Click here|Submit)"/i.test(l)) problems.push(`${at} banned UI word (see references/wording-rules.md)`);
+  });
+}
+if (fams.size > 2) problems.push(`more than two font families declared: ${[...fams].join(', ')}`);
+// DESIGN.md frontmatter vs CSS :root
+if (existsSync(design)) {
+  const fm = (readFileSync(design, 'utf8').match(/^---\n([\s\S]*?)\n---/) || [])[1] || '';
+  const tb = (fm.match(/tokens:\s*\n((?:[ \t]+.*\n?)+)/) || [])[1] || '';
+  const decl = {}; for (const l of tb.split('\n')) { const m = l.match(/^\s*['"]?(--?[\w-]+|[\w-]+)['"]?\s*:\s*['"]?([^'"#]+?|#[0-9a-fA-F]+)['"]?\s*$/); if (m) decl[m[1].startsWith('--') ? m[1] : '--' + m[1]] = m[2].trim().toLowerCase(); }
+  if (!Object.keys(decl).length) problems.push(`${design} frontmatter has no tokens: block to compare with CSS :root`);
+  else if (Object.keys(rootVars).length) for (const [k, v] of Object.entries(decl)) { if (!(k in rootVars)) problems.push(`${design} token ${k} is not defined in CSS :root`); else if (rootVars[k].replace(/\s+/g, '') !== v.replace(/\s+/g, '')) problems.push(`token ${k}: DESIGN.md says ${v} but CSS :root says ${rootVars[k]}`); }
+}
+// banned UI words in content JSON (exact strings)
+const BAN = [/^pages$/i, /^click here$/i, /^submit$/i, /^whatsapp$/i, /^call$/i, /^read more$/i];
+const scan = (o, f, path = '') => { if (typeof o === 'string') { const t = o.trim(); if (/(^|\.)(cta|button|label|text|heading|title)$/i.test(path) || /\.cta\.text$/.test(path)) { if (BAN.some(r => r.test(t))) problems.push(`${f} ${path}: "${t}" is a banned UI word or a channel name (use "Quick links", or an action like "Book your visit")`); } } else if (Array.isArray(o)) o.forEach((x, i) => scan(x, f, `${path}[${i}]`)); else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) scan(v, f, path ? `${path}.${k}` : k); };
+for (const f of walk(contentDir).filter(f => f.endsWith('.json'))) { try { scan(JSON.parse(readFileSync(f, 'utf8')), f); } catch { problems.push(`${f} is not valid JSON`); } }
+if (!files.length) problems.push(`no source files found under ${src}`);
+if (problems.length) { console.log('LINT-TOKENS FAIL\n- ' + problems.join('\n- ')); process.exit(1); }
+console.log('lint-tokens ok');

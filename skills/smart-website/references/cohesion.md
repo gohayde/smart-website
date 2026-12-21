@@ -36,6 +36,15 @@ Why: a site can follow the reference and still feel like separate pieces. Boxes 
 17. **Preview checks on every push:** `node scripts/preview-check.mjs --urls <preview urls>` runs the cohesion checks and the audit Floor checks (overflow at 320, 390, 820 and 1440, console errors, focus order, reduced motion, state screenshots, section screenshots). The `push-everything` module calls it before every push.
 18. **Cohesion score** in the rubric: colour rhythm, spacing, type, card consistency and state coverage, each 0 to 10 with screenshot evidence; ship threshold 8 each. Format in `references/scoring-rubric.md`; the phase 7 gate reads it.
 
+## Added 2026-12-21 (after Hadi's feedback)
+19. **Big business-name wordmark** closes every site: the footer ends with the name set very large in the display font, no divider after it. Required footer element.
+20. **Wording:** never "Pages" in footer or nav; "Quick links". See `references/wording-rules.md`.
+21. **Dark text on light brand colours:** `scripts/check-rhythm.mjs` fails near-white text on a light surface.
+22. **Background art is an asset** with its own slot in `ASSET-MANIFEST.json`.
+23. **Card stagger direction** recorded from the reference and copied.
+24. **Interactive 3D** is offered as a default idea for body, product or place topics.
+All lessons with checks: `references/build-lessons.md`.
+
 ## Where each rule runs
 | Phase | Rules |
 | --- | --- |
