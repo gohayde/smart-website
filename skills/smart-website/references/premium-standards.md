@@ -28,7 +28,7 @@ Map the story before the layout: what each section does to move the visitor one 
 - Scroll reveal introduces content. Staggered motion controls the flow of attention. Sequencing and timing decide what the eye sees first.
 - Hover states react to the cursor. Micro-interactions confirm actions (button press, form sent).
 - Parallax adds depth, used sparingly.
-- GSAP + ScrollTrigger for scroll-based behavior; Framer Motion for simple reveals.
+- GSAP + ScrollTrigger for scroll-based behavior; CSS and IntersectionObserver reveals for simple ones.
 - three.js only when a 3D element truly serves the story. Never for decoration.
 - Always respect prefers-reduced-motion, and keep motion light on phones.
 
@@ -39,7 +39,7 @@ For each layer: **diagnose** what is wrong first, then **prompt in detail**, the
 
 A detailed prompt names:
 - Role (senior front-end developer and designer)
-- Tech stack (Next.js, Tailwind, GSAP, three.js only if needed)
+- Tech stack (Astro static, Tailwind, GSAP islands, three.js only if needed)
 - Specifications (sizes, timings, breakpoints)
 - Constraints (what must not change)
 - The exact text of the section being changed, pasted in

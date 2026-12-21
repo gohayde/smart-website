@@ -4,7 +4,9 @@
 // Usage:
 //   node audit-page.mjs --urls http://localhost:3000/,http://localhost:3000/services/x --out private/audit-1
 //        [--views desktop,tablet,phone] [--banned "Inter,..."] [--allow "Instrument Serif,DM Sans"]
-//        [--cta "a.cta-primary"] [--shots]    (--shots: only capture screenshots for the first url; other urls get Floor checks only)
+//        [--cta "a.cta-primary"] [--shots] [--states] [--sections]
+//   --states: screenshot hover, focus and open states (buttons, cards, accordions, form steps) into <out>/states/ (first url only)
+//   --sections: screenshot every section at each view into <out>/sections/ for side-by-side scoring (first url only)    (--shots: only capture screenshots for the first url; other urls get Floor checks only)
 // Needs playwright in the project (npm i -D playwright) or globally; Chrome is used if present.
 // Exit code 1 if any Floor check FAILS. "manual" items never fail the run but must be looked at (see report.manual).
 import { createRequire } from 'node:module';
@@ -16,7 +18,7 @@ let chromium;
 try { ({ chromium } = req('playwright')); } catch { ({ chromium } = await import('playwright')); }
 
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i > -1 ? process.argv[i + 1] : d; };
-if (process.argv.includes('--help')) { console.log('node audit-page.mjs --urls a,b --out dir [--views desktop,tablet,phone] [--banned a,b] [--allow a,b] [--cta selector] [--shots]'); process.exit(0); }
+if (process.argv.includes('--help')) { console.log('node audit-page.mjs --urls a,b --out dir [--views desktop,tablet,phone] [--banned a,b] [--allow a,b] [--cta selector] [--shots] [--states] [--sections]'); process.exit(0); }
 const urls = (arg('--urls', arg('--url', '')) || '').split(',').map(s => s.trim()).filter(Boolean);
 if (!urls.length) { console.error('--urls required'); process.exit(2); }
 const out = arg('--out', 'audit'); mkdirSync(out, { recursive: true });
@@ -94,6 +96,31 @@ for (let ui = 0; ui < urls.length; ui++) {
     await rm.evaluate(async () => { for (let y = 0; y < document.documentElement.scrollHeight; y += 500) { window.scrollTo(0, y); await new Promise(r => setTimeout(r, 60)); } });
     data.reducedMotionHidden = await rm.evaluate(() => [...document.querySelectorAll('h1,h2,h3,p,li')].filter(e => { let p = e; while (p) { if (getComputedStyle(p).opacity === '0') return true; p = p.parentElement; } return false; }).length);
     await rm.close();
+    if (ui === 0 && (process.argv.includes('--states') || process.argv.includes('--sections'))) {
+      const sp = await ctx.newPage(); await sp.goto(url, { waitUntil: 'load' }); await sp.waitForTimeout(600);
+      if (process.argv.includes('--sections')) {
+        mkdirSync(join(out, 'sections'), { recursive: true });
+        const secs = await sp.$$('main > section, body > section, section[id], footer'); let k = 0;
+        for (const el of secs) { try { await el.scrollIntoViewIfNeeded(); await sp.waitForTimeout(350); await el.screenshot({ path: join(out, 'sections', `${name}-${vn}-${String(++k).padStart(2, '0')}.png`) }); } catch {} }
+      }
+      if (process.argv.includes('--states')) {
+        mkdirSync(join(out, 'states'), { recursive: true });
+        const groups = { button: 'a[class*=btn],a[class*=button],button:not([aria-expanded])', card: '[class*=card]', accordion: '[aria-expanded],summary' };
+        for (const [g, sel] of Object.entries(groups)) {
+          const el = (await sp.$$(sel))[0]; if (!el) { report.notes.push(`no ${g} found for state screenshots at ${vn}`); continue; }
+          try {
+            await el.scrollIntoViewIfNeeded(); await sp.waitForTimeout(250);
+            await el.screenshot({ path: join(out, 'states', `${name}-${vn}-${g}-default.png`) });
+            if (vn === 'desktop') { await el.hover(); await sp.waitForTimeout(250); await el.screenshot({ path: join(out, 'states', `${name}-${vn}-${g}-hover.png`) }); }
+            await el.focus(); await sp.keyboard.press('Tab'); await sp.keyboard.press('Shift+Tab'); await sp.waitForTimeout(150); await el.screenshot({ path: join(out, 'states', `${name}-${vn}-${g}-focus.png`) });
+            if (g === 'accordion') { await el.click(); await sp.waitForTimeout(350); const box = await el.evaluateHandle(e => e.closest('details, [class*=faq], [class*=accordion], li, div') || e); await box.asElement().screenshot({ path: join(out, 'states', `${name}-${vn}-${g}-open.png`) }); }
+          } catch (e) { report.notes.push(`state capture ${g} ${vn}: ${String(e).slice(0, 80)}`); }
+        }
+        const last = (await sp.$$('[aria-expanded],summary')).pop();
+        if (last) { try { await last.scrollIntoViewIfNeeded(); await last.click(); await sp.waitForTimeout(350); await last.screenshot({ path: join(out, 'states', `${name}-${vn}-accordion-last-open.png`) }); } catch {} }
+      }
+      await sp.close();
+    }
     P.views[vn] = data; await ctx.close();
   }
   { const ctx = await browser.newContext({ viewport: { width: 320, height: 700 } }); const p = await ctx.newPage(); await p.goto(url); P.views.w320 = { overflowX: await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1) }; await ctx.close(); }

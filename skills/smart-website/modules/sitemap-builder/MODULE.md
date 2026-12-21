@@ -12,6 +12,9 @@ description: Build a client website sitemap (pages, sections per page, target ke
 
 Hadi decides the sitemap. Clients are not asked to approve structure.
 
+## Required-sections checklist (hard)
+Before the sitemap is final, write `private/REQUIRED-SECTIONS.md`: header, footer, reviews (video plus text cards, per `references/reviews-pattern.md`), FAQ, fees and hours, main action, and any tool the brief asks for (for example a "See my problem" selector). Each line is ticked with the page that holds it, or marked out with a reason. End with `Signed off: yes`. `gate.mjs` refuses phase 4 without it. Also list each card section's `cards` slots for the section map (`references/cohesion.md`).
+
 ## Standard page set (adapt, don't copy blindly)
 - **Home**
 - **One page per main service** (the money pages for local SEO). One page per service always; never group services. If the page limit is tight, raise it as a scope decision.
