@@ -9,7 +9,7 @@ Goal: a site that looks awards-level, loads fast, ranks in local search, says wh
 
 Taste is the product. The loop trains it: **research, break down, build, score with evidence, fix, repeat.** Hadi judges looks only; the numbers and files are the agent's job.
 
-Read `references/stack-and-state.md` before phase 0. It holds the stack, file chain, precedence, contact adapters, time budgets and tool checks that every phase relies on.
+Read `references/stack-and-state.md` before phase 0. It holds the stack, file chain, precedence, contact adapters and tool checks that every phase relies on.
 
 ## Ground rules (and why)
 
@@ -105,7 +105,7 @@ Run the tool table in `references/stack-and-state.md`: Node, Chrome, Playwright,
 
 ### 1. Lane
 First popup: "Do you have a template?"
-- **Yes (or a qualified base exists for this trade in `templates/index.json`):** base lane, the fast route (target 60 to 75 minutes). Follow the base-lane phase table in `references/base-templates.md` (it replaces phases 3 to 6): research first, fill named slots, validate with `scripts/validate-slots.mjs`, pick a token preset, show the populated Home and service screenshots (Hadi approves), then build and finish. If nothing is qualified, use the standard lane.
+- **Yes (or a qualified base exists for this trade in `templates/index.json`):** base lane (a saved template of page and section layouts; quality first, no time target). Follow the base-lane phase table in `references/base-templates.md` (it replaces phases 3 to 6): research first, fill named slots, validate with `scripts/validate-slots.mjs`, pick a token preset, show the populated Home and service screenshots (Hadi approves), then build and finish. If nothing is qualified, use the standard lane.
 - **No:** ask "Do you have a reference?" Yes, image or link / No, create from scratch (Recommended when none) / Show me options from the best competitors.
 A finished site becomes a base only after the qualification checks in `references/base-templates.md` (phase 9).
 
@@ -146,7 +146,7 @@ Run `node scripts/gate.mjs check 5` first.
 
 ### 6. Build
 Run `node scripts/gate.mjs check 6` first.
-Use `/impeccable design` with the right mode, `SECTION-MAP.json`, the approved mock, `BREAKDOWN.md` or `DIRECTION-BRIEF.md`, the course rules, and the content files. Project setup, tokens, chrome and Cloudflare config come from `modules/setup-website-project` under the contract at its top. Run `/impeccable shape` once per distinct layout first (receipt `impeccable-shape-<layout>`; a page without a `layout` in `SITEMAP.json` is its own layout). Build **all pages**, in layers, never mixed in one prompt: structure, motion, interaction, polish, performance. Build independent sections and service pages in parallel once tokens and chrome are locked. Write copy in ordinary words (taste-copywriting style). Wire the `lib/contact` adapter and its events. Pass the layer exit checks in `references/stack-and-state.md` before the next layer starts. Use only surface and palette tokens (`node scripts/check-cohesion.mjs tokens` must pass), the one grid and the one card component, and run `node scripts/preview-check.mjs --urls <every route> [--allow "<client font exception>"]` before every push. Use the locked section map; content that has no fitting section is resolved with Hadi's mock, not improvised. Stop and tell Hadi if a phase passes its time budget; do not loop.
+Use `/impeccable design` with the right mode, `SECTION-MAP.json`, the approved mock, `BREAKDOWN.md` or `DIRECTION-BRIEF.md`, the course rules, and the content files. Project setup, tokens, chrome and Cloudflare config come from `modules/setup-website-project` under the contract at its top. Run `/impeccable shape` once per distinct layout first (receipt `impeccable-shape-<layout>`; a page without a `layout` in `SITEMAP.json` is its own layout). Build **all pages**, in layers, never mixed in one prompt: structure, motion, interaction, polish, performance. Build independent sections and service pages in parallel once tokens and chrome are locked. Write copy in ordinary words (taste-copywriting style). Wire the `lib/contact` adapter and its events. Pass the layer exit checks in `references/stack-and-state.md` before the next layer starts. Use only surface and palette tokens (`node scripts/check-cohesion.mjs tokens` must pass), the one grid and the one card component, and run `node scripts/preview-check.mjs --urls <every route> [--allow "<client font exception>"]` before every push. Use the locked section map; content that has no fitting section is resolved with Hadi's mock, not improvised. Never loop: if a layer fails its exit checks twice in a row, stop and show Hadi the one blocker.
 
 ### 7. Score and fix loop (the practice loop)
 Run `node scripts/gate.mjs done 6` right after the build passes, then `node scripts/gate.mjs check 7`; finish with `done 7` after the exit rules pass.
@@ -200,7 +200,7 @@ Detailed sub-processes, read when their phase starts. They are plain files (`MOD
 
 ## Files
 
-- `references/stack-and-state.md`: stack, state, file chain, contact adapters, tools, time budgets, template export.
+- `references/stack-and-state.md`: stack, state, file chain, contact adapters, tools, template export.
 - `references/principles-library.md`: open library of feature questions; Hadi adds new principles over time.
 - `references/regulated-trades.md`: verified rules for medical, dental, legal and financial trades; never state a rule from memory.
 - `references/wording-rules.md`, `references/build-lessons.md`, `references/council-rules.md`: banned UI words, the Rambrij build lessons with their checks, and the Codex/Gemini hand-off rules.
@@ -209,7 +209,7 @@ Detailed sub-processes, read when their phase starts. They are plain files (`MOD
 - `references/reviews-pattern.md`: the reviews data, consent and hiding rules.
 - `scripts/check-cohesion.mjs`, `scripts/preview-check.mjs`: cohesion checks and the per-push check.
 - `references/copy-rules.md`: banned phrases, Arabic and RTL, copy limits.
-- `references/content-json-prompt.md`: the content JSON prompt (from the 1-hour website video), adapted to our rules.
+- `references/content-json-prompt.md`: the content JSON prompt (from a community video), adapted to our rules.
 - `scripts/validate-slots.mjs`: validates content against a base `slots.schema.json` before building.
 - `references/style-sheet.md`: what the style sheet must contain and how it is logged.
 - `scripts/gate.mjs`: the hard phase gates, the log and the doors (`guard build|push|merge`). `scripts/registry.mjs`: which skill and command may make each receipt. `scripts/state.mjs`: version pinning and the generated state block. `scripts/install-hooks.mjs`: wires the doors. `scripts/set-lane.mjs`: the lane receipt output. `scripts/selftest.mjs`: tries to cheat every gate; run after any script change. `CHANGELOG.md` (repo root): what changed in each version.
