@@ -7,7 +7,7 @@ Why: a site can follow the reference and still feel like separate pieces. Boxes 
 2. **`RHYTHM.md`** (phase 4, next to `SECTION-MAP.json`): a table `| page | section_id | surface | note |` with one row for every section of every page, including header and footer. Rules (checked by `check-cohesion.mjs rhythm`):
    - No two dark sections touch.
    - A band sits between two light/tint sections, or between light and dark. Never two bands, never a band at the page edge.
-   - A page starts dark or image and ends dark (the footer counts).
+   - Opening and closing surface is a project choice written in `RHYTHM.md` as `Rhythm edges: ...` (default free); `check-rhythm.mjs` enforces only what is declared.
    - Every section in `SECTION-MAP.json` has a row.
 3. **Picture first.** Make `private/rhythm-strip.png`: one coloured block per section in order, labelled with the section name, at the real surface colours. Hadi approves this picture with the mocks (phase 5). He never reads `RHYTHM.md`.
 4. **Reference rhythm.** In the reference lane `BREAKDOWN.md` has a "Rhythm" part: the reference's surface order and the exact band colour it uses where. Copy the logic, not only the look.

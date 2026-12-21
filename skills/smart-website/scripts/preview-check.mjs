@@ -11,5 +11,5 @@ const urls = arg('--urls'); if (!urls) { console.error('--urls required'); proce
 let bad = 0;
 const run = (label, args) => { const r = spawnSync('node', args, { stdio: 'inherit' }); if (r.status !== 0) { bad++; console.log(`>> FAILED: ${label}`); } };
 run('cohesion', [join(here, 'check-cohesion.mjs'), 'all', '--src', arg('--src', 'src')]);
-run('audit Floor checks', [join(here, 'audit-page.mjs'), '--urls', urls, '--out', arg('--out', 'private/audit-push'), '--views', 'desktop,phone', '--states', '--sections']);
+run('audit Floor checks', [join(here, 'audit-page.mjs'), '--urls', urls, '--out', arg('--out', 'private/audit-push'), '--views', arg('--views', 'desktop,tablet,phone'), '--states', '--sections', '--shots', ...(arg('--allow') ? ['--allow', arg('--allow')] : []), ...(arg('--banned') ? ['--banned', arg('--banned')] : [])]);
 console.log(bad ? `PREVIEW CHECK FAILED (${bad})` : 'preview check passed'); process.exit(bad ? 1 : 0);

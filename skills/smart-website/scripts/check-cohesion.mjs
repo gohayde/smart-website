@@ -29,8 +29,9 @@ function rhythm() {
     for (const row of list) if (!byId[row.section_id]) problems.push(`RHYTHM.md has no row for ${page}/${row.section_id}`);
     const seq = list.map(x => ({ id: x.section_id, s: byId[x.section_id] })).filter(x => x.s);
     if (seq.length !== list.length) continue;
-    if (!['dark', 'image'].includes(seq[0].s)) problems.push(`${page}: first section "${seq[0].id}" is ${seq[0].s}; a page starts dark or image`);
-    if (seq[seq.length - 1].s !== 'dark') problems.push(`${page}: last section "${seq[seq.length - 1].id}" is ${seq[seq.length - 1].s}; a page ends dark (footer counts)`);
+    const edges = ((existsSync('RHYTHM.md') ? readFileSync('RHYTHM.md', 'utf8') : '').match(/Rhythm edges:\s*(.+)/i) || [])[1] || ''; // a project choice; free unless declared
+    if (/open\s+dark/i.test(edges) && !['dark', 'image'].includes(seq[0].s)) problems.push(`${page}: first section "${seq[0].id}" is ${seq[0].s}; RHYTHM.md says the page opens dark or image`);
+    if (/close\s+dark/i.test(edges) && seq[seq.length - 1].s !== 'dark') problems.push(`${page}: last section "${seq[seq.length - 1].id}" is ${seq[seq.length - 1].s}; RHYTHM.md says the page closes dark`);
     for (let i = 0; i < seq.length; i++) {
       const a = seq[i], p = seq[i - 1], n = seq[i + 1];
       if (n && a.s === 'dark' && n.s === 'dark') problems.push(`${page}: "${a.id}" and "${n.id}" are both dark and touch`);

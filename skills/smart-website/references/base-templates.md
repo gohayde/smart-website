@@ -21,12 +21,14 @@ A template is a copy of a qualified site's reusable parts: `src/components/secti
 | 1 | Pick a qualified base from `templates/index.json` for the trade. None qualified: use the standard lane. | chosen base id | none |
 | 2 | Phase 2 research for this business (facts, competitors, photos). Reuse the base trade research, never its facts. | `docs/onboarding.json`, `PRODUCT.md` seeded from facts and the main action | none |
 | 3 | Phase 3 B and D only (backend, missing facts), plus feature questions batched in one popup. | `SCOPE.md` | none |
-| 4 | Fill content against `slots.schema.json` (website-pass slot-fill mode with the prompt in `references/content-json-prompt.md`), then run `node scripts/validate-slots.mjs`. | `content/*.json`, validator passes | none |
+| 4 | Fill content against `slots.schema.json` (website-pass slot-fill mode with the prompt in `references/content-json-prompt.md`), then run `node scripts/validate-slots.mjs --schema templates/<base>/slots.schema.json` (the phase 4 gate runs it for you and finds a base in the project or in the skill's own `templates/`). | `content/*.json`, validator passes | none |
 | 5-fast | Pick a token preset and one signature variant that fits the business real material; drop verified photos and logo by slot; build the preview; render the populated Home and one service page at 1440 and 390. | populated screenshots | **Hadi approves the populated screenshots** |
 | 6 | Build is the fill; run the layer exit checks. | preview | none |
 | 7-fast | Audit script on every route plus the rubric on Home, one service page, Contact. Usually 1 to 2 rounds. | score file | exit rules |
 | 8 to 9 | Standard finish and handoff. | handoff | Hadi final look |
 Escalate to the standard lane if a page, media or slot need falls outside the base, and say so.
+
+**Gates for this lane (v0.5.0, `gate.mjs` knows it):** with `--lane base`, phase 3 needs `impeccable-init` and `private/BASE.json`; phase 4 runs `validate-slots.mjs` against `templates/<base>/slots.schema.json` itself and needs the `website-pass` and `slots-validated` receipts; phase 5 needs `approval` of `private/populated/` (Hadi's yes in his own words, stored with the screenshot hashes); phase 6 needs `build` and `lint-tokens`. No style sheet, mocks, per-page shape or section map. `templates/index.json` lists qualified bases; **none is qualified yet**, so the base lane cannot start until the first base passes the qualification checks below (build it from the first finished site).
 
 ## Slot rules
 - Slots are typed and bounded (headline max 8 words, sub max 22, image ratio, list min and max). The validator fails before build with the file and slot name.

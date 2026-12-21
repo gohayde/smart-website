@@ -1,5 +1,7 @@
 # Build lessons (from the Dr Ranen Rambrij build, 2026-12). Every item has a check or a rule; read before phase 6.
 
+**Defaults, not laws.** Items about the footer look, button frames, accent colour use and surface order were that client's decisions. Treat them as defaults: a project's own `DESIGN.md` and `RHYTHM.md` win, and the linters enforce only what the project declares.
+
 ## Audit and content
 - **Mobile Home length:** review the phone page for length. Show the first six cards only on phone when a grid has more than six, with a clear "See all" action.
 - **Contrast on light tints:** light teal text on white failed at 1.8:1. Text on light surfaces uses the dark ink token. `scripts/check-rhythm.mjs` fails near-white text on a light surface; `audit-page.mjs` measures AA.
@@ -23,5 +25,5 @@
 
 ## Process
 - One skill folder live: never keep two versions (g2, g3) side by side; the plugin is installed from the repo and updated with a version bump.
-- Preview servers start with `setsid nohup` and are re-checked before screenshots.
+- Preview servers start detached (see SKILL.md for Linux, Mac and Windows) and are re-checked before screenshots.
 - Remote Control sessions stop after each Codex report (`stop_remote_control`).

@@ -19,11 +19,12 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, statSy
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { join, dirname, basename } from 'node:path';
+import { registryProblem } from './registry.mjs';
 
 const argv = process.argv.slice(2);
 const begin = argv[0] === '--begin'; const a = begin ? argv.slice(1) : argv;
 const [skill, command] = a; const rest = a.slice(2);
-const flag = (n, d) => { const i = rest.indexOf(n); return i > -1 ? rest[i + 1] : d; };
+const flag = (n, d) => { const i = rest.indexOf(n); return i > -1 && rest[i + 1] !== undefined && !rest[i + 1].startsWith('--') ? rest[i + 1] : d; };
 if (!skill || !command || skill.startsWith('--')) { console.log('usage: run-skill.mjs [--begin] <skill> <command> --id <id> [--exec "cmd"] [--writes a,b] [--reads a,b] [--version v] [--reason r] [--evidence path]'); process.exit(2); }
 const id = flag('--id', `${skill}-${command}`);
 const DIR = 'private/receipts'; mkdirSync(DIR, { recursive: true });
@@ -40,7 +41,7 @@ const prev = all.map(f => JSON.parse(readFileSync(join(DIR, f), 'utf8'))).filter
 const execCmd = flag('--exec'); const reads = expand(flag('--reads')), writes = expand(flag('--writes'));
 let started = new Date().toISOString(), status = 'ok', mode = 'handoff', output = '';
 if (execCmd) {
-  mode = 'exec'; const r = spawnSync(execCmd, { shell: true, encoding: 'utf8' }); output = ((r.stdout || '') + (r.stderr || '')).slice(-4000); console.log(output); status = r.status === 0 ? 'ok' : 'failed';
+  mode = 'exec'; started = new Date().toISOString(); const r = spawnSync(execCmd, { shell: true, encoding: 'utf8' }); output = ((r.stdout || '') + (r.stderr || '')).slice(-4000); console.log(output); status = r.status === 0 ? 'ok' : 'failed';
 } else {
   if (!existsSync(pend)) { console.error(`REFUSED: no --begin for ${id}. Run: node run-skill.mjs --begin ${skill} ${command} --id ${id}  before the sub-skill, never after.`); process.exit(1); }
   const p = JSON.parse(readFileSync(pend, 'utf8')); started = p.started;
@@ -48,13 +49,18 @@ if (execCmd) {
   const wanted = flag('--writes') ? (flag('--writes').split(',').map(s => s.trim()).filter(Boolean)) : [];
   if (stale.length || (wanted.length && !writes.length)) { console.error(`REFUSED: ${id} outputs missing or older than the begin stamp (${started}): ${(stale.length ? stale : wanted).join(', ')}. The sub-skill did not write them in this window.`); process.exit(1); }
 }
+if (mode === 'handoff' && !flag('--writes') && !flag('--evidence')) { console.error(`REFUSED: ${id} lists no --writes. A receipt with no outputs proves nothing. Name the files the step produced (or --evidence <file> for a check whose output is a report).`); process.exit(1); }
+if (mode === 'exec' && status === 'ok') { const old = writes.filter(f => statSync(f).mtime < new Date(new Date(started).getTime() - 1500)); if (old.length) { console.error(`REFUSED: ${id} outputs were not written by this run: ${old.join(', ')}`); process.exit(1); } }
+const ev = flag('--evidence'); if (ev && !existsSync(ev)) { console.error(`REFUSED: --evidence ${ev} does not exist`); process.exit(1); }
+if (ev && !writes.includes(ev)) writes.push(ev);
 const missing = writes.filter(f => !existsSync(f)); if (missing.length) { console.error('REFUSED: outputs do not exist: ' + missing.join(', ')); process.exit(1); }
 const wh = writes.map(f => ({ path: f, sha256: sha(f) })); const rh = reads.filter(existsSync).map(f => ({ path: f, sha256: sha(f) }));
 let handEdit = false;
 if (prev) { const changed = (prev.writes || []).some(w => !existsSync(w.path) || sha(w.path) !== w.sha256); if (changed || writes.some(f => !(prev.writes || []).find(w => w.path === f))) { handEdit = true; if (!flag('--reason')) { console.error(`REFUSED: ${id} already has a receipt and its outputs changed since. Pass --reason "<why>"; it will be listed as a hand edit in status and the handoff.`); process.exit(1); } } }
-const seq = String(all.length + 1).padStart(3, '0');
+const seq = String(Math.max(0, ...all.map(f => parseInt(f, 10) || 0)) + 1).padStart(3, '0');
 const rec = { id, seq: Number(seq), skill, command, version: flag('--version', 'unknown'), args: rest.filter(x => !x.startsWith('--')).slice(0, 10), mode, started, ended: new Date().toISOString(), reads: rh, writes: wh, status, reason: flag('--reason') || undefined, handEdit, evidence: flag('--evidence') || undefined, execCommand: execCmd || undefined, output: mode === 'exec' ? output.slice(-800) : undefined };
-writeFileSync(join(DIR, `${seq}-${skill}-${command}.json`), JSON.stringify(rec, null, 2) + '\n');
+const bad = registryProblem(rec); if (bad && status === 'ok') { console.error('REFUSED: ' + bad); process.exit(1); }
+writeFileSync(join(DIR, `${seq}-${skill}-${command}.json`.replace(/[^\w.-]/g, '_')), JSON.stringify(rec, null, 2) + '\n');
 if (existsSync(pend)) unlinkSync(pend);
 console.log(`receipt ${seq}: ${id} ${status}${handEdit ? ' (HAND EDIT: ' + rec.reason + ')' : ''}; ${wh.length} output(s) hashed`);
 process.exit(status === 'ok' ? 0 : 1);
