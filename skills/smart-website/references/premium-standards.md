@@ -51,3 +51,21 @@ A detailed prompt names:
 ## AI slop to avoid
 Default purple or blue gradients, emoji as icons, three identical feature cards, vague claims ("quality you can trust"), stock handshake photos, centered everything, every section the same height, fake stats.
 
+
+## Corner radius and type are the vibe
+Corner radius and fonts change the feel of a site more than anything else. Pick **one radius scale** in the brand kit (for example buttons, cards, inputs and images all use the same value or a stated step of it) and use it everywhere. Never mix sharp and round corners by accident. **Recommend the radius from the niche and the font personality**, with a one-line reason, and show it in the brand kit for Hadi to approve:
+- Serious, clinical, legal, finance, trades with a hard edge: small radius (2 to 6 px), or sharp.
+- Premium, calm, editorial (serif fonts): medium-small (6 to 10 px), subtle.
+- Friendly local services (cleaning, dental, family, home services): medium (10 to 16 px).
+- Playful, rounded or handwritten-feel fonts, kids, food, pets, wellness-fun: large radius (16 to 28 px) and pill buttons.
+Match the font: round, soft letters pair with round corners; sharp, condensed or high-contrast serifs pair with tighter corners. Write the radius scale and the font pair into `BRAND-KIT.md` and `DESIGN.md`; the phase 8 slop check verifies it.
+
+## Local business must-haves (every local site)
+These come from the AI Web Agency lessons and Hadi's rules. `site-qa` and `launch-site` check each one (the 2-day rough-copy deadline is an internal dashboard item for Hadi, never in the contract).
+1. **Same name, address and phone everywhere** (NAP): site, footer, schema, Google Business Profile, every listing. Confirm with the client before building.
+2. **One page per service and one page per city** served, each with a keyword H1 (e.g. "brake repair in Idaho Falls"). Each city page is genuinely local, never copied text with the city swapped.
+3. **Real reviews only.** Never invent reviews, ratings, awards or credentials.
+4. **Click to call** on every page, plus text or WhatsApp where the client uses it.
+5. **A clear confirmation on the form itself after submit** (for example "Thank you, we'll get back to you within a day"). No separate thank-you page needed; the message replaces the form in place. Add a separate page only if the client needs conversion tracking that requires one.
+6. **Instant alert to the client on every lead** by the channel the client chose in onboarding: email, text or WhatsApp (sometimes more than one). Tested end to end before launch.
+7. **Title tags, meta descriptions and LocalBusiness schema on every page, always, at build time.** The SEO phase later deepens it; it is never skipped here.
