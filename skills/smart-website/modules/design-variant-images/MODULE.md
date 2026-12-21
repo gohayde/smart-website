@@ -99,7 +99,7 @@ Prompt emphasis:
 
 ### Lane 2: Impeccable Shape Image
 
-Use `impeccable shape` as the design-planning lens, but image-only.
+Use the design-planning lens from phase 3 (`private/SHAPE-site.md`), image-only.
 
 Important:
 

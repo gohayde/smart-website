@@ -34,7 +34,7 @@ Never show the reference to the client even in mode A. The kit page shows our de
 ## Steps
 1. **Start from what the client has.** Real logo colors and existing fonts are the base, not suggestions to override. Check the logo file against light and dark headers now.
 2. **Recommend, don't pick from a fixed list.** Use the presets below as a starting library, but build combos that fit this client and Hadi's reference. Be creative.
-   - Run `impeccable` (its shape and colorize guidance) to propose palettes with roles: background, surface, text, accent/CTA, border, plus success and error. Every text and button pair must pass WCAG AA contrast.
+   - Use the design guidance already produced in phase 3 (`PRODUCT.md`, `private/SHAPE-site.md`) to propose palettes with roles: background, surface, text, accent/CTA, border, plus success and error. Every text and button pair must pass WCAG AA contrast.
    - Use `taste-skill:design-taste-frontend` for art direction and `taste-skill:taste-style-*` for the matching world (photographic, type-led, etc.).
    - Ask Codex through the council skill (Ask level, blind, one call) for its own brand-kit direction from the same inputs, without the private reference. Keep the best ideas from both.
    - Check every direction against `references/premium-standards.md` (in the smart-website skill).
@@ -42,7 +42,7 @@ Never show the reference to the client even in mode A. The kit page shows our de
 4. **Build `brand-kit.html`:** one page, one column per direction, live-rendered buttons, a sample hero headline in the real font, swatches with hex, icon row, card sample. No mention of the reference site or its brand.
 5. **Hadi first.** Show him the page and your recommendation with a one-line reason. Change it until he approves. Nothing goes to the client before that.
 6. **Client approval.** Send the page (Pastel canvas or a preview link) with: "Pick the direction you like most. Tell us anything you'd change." One round of brand-kit tweaks is included.
-7. **Lock.** Write the chosen direction to `BRAND-KIT.md` and seed `DESIGN.md` (via `impeccable init` if not done). Log approval in `WORKFLOW.md`.
+7. **Lock.** Write the chosen direction to `BRAND-KIT.md` and hand the direction to the phase 3 document step (`DESIGN.md` is owned there; never write it here). Log approval in `WORKFLOW.md`.
 
 ## Starter presets (a library, not a cage)
 Color combos: Clinical calm (off-white, deep teal, warm coral CTA) · Trust navy (white, navy, sky, amber CTA) · Earth premium (stone, olive, cream, terracotta) · Bold dark (near-black, white, one neon accent) · Warm local (cream, brick red, charcoal) · Fresh green (white, forest, lime CTA).

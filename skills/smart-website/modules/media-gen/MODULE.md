@@ -55,7 +55,7 @@ Same rule as `design-prompting`: read the project's own brand truth, never inven
 2. `CONTEXT.md` — `## Project`, `## Design System`, truthfulness/do-not-invent rules.
 3. Fallback: `tailwind.config.*`, `globals.css` / `:root` variables.
 
-If no brand source exists, stop and suggest `impeccable init` or `setup-website-project` first — do not guess a palette from scratch.
+If no brand source exists, stop and tell the workflow to finish phase 3 (`PRODUCT.md`, `DESIGN.md`) first — do not guess a palette from scratch.
 
 Carry forward any content-truthfulness rules verbatim (e.g. "do not invent film brands," "do not show exact review counts," "no competitor branding") — they apply to generated imagery too (no fake logos, no invented certifications visible in a generated photo, no fabricated branch signage text that isn't real).
 

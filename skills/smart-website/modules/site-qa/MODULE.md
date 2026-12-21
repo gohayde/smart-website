@@ -1,29 +1,21 @@
 ---
 name: site-qa
-description: One full internal QA pass on a built website before any client sees it - impeccable critique and audit, taste pass, harden stress test, polish, performance and accessibility, Chrome checks on desktop and phone, form tests, and a Codex fresh-eyes review through council. Writes qa/QA-REPORT.md with a pass or fail verdict. Use when the user says site QA, QA this site, check everything, is it ready for the client, verify the site, or /smart-website is at phase 7.
+description: One full internal QA pass on a built website before any client sees it - a plain checklist of build, design, stress, Chrome, performance and accessibility checks, Chrome checks on desktop and phone, form tests, and a Codex fresh-eyes review through council. Writes qa/QA-REPORT.md with a pass or fail verdict. Use when the user says site QA, QA this site, check everything, is it ready for the client, verify the site, or /smart-website is at phase 7.
 ---
 
-> **/smart-website contract:** this module is the single QA pass of phase 8. Phase 8 does not run impeccable audit, polish, harden, the taste pass or hunt-hidden-errors separately; this module calls each of them once. Run it on the exact build Hadi approved, record the build version, and re-run only the affected checks after a fix. Lighthouse mobile is measured here (Home and one service page) and reported as a lab result.
+> **/smart-website contract:** this module is a plain checklist for phase 8. It does NOT call any sub-skill. The order of `/impeccable polish`, `harden`, `clarify`, the one checker and the council pass, and their receipts, live only in `SKILL.md` phase 8. Run these checks on the exact build Hadi approved, record the build version, and re-run only the affected checks after a fix. Lighthouse mobile is measured here (Home and one inner page) and reused by the handoff.
 
-> **Smart-website overrides:** the taste pass runs only if Hallmark `sloplint.mjs` is not the chosen checker (one checker only). `DESIGN.md` already exists (seeded in phase 5). Lighthouse is run here once on the final candidate and reused by phase 8 and the handoff; rerun only if a fix creates a new export. All code-changing polish, hardening and component extraction happen before the final export; checks record the export id (commit or build hash).
+# Site QA (checklist)
 
-
-# Site QA
-
-Nothing goes to the client until this passes. Run checks in this order; fix requirement-level findings before moving on.
+Nothing goes to the client until this passes. Fix requirement-level findings before moving on.
 
 ## 1. Build and load
 `npm run build` passes with no errors. Start the site. Every page in `SITEMAP.json` loads with no console errors and no broken links (crawl internal links).
 
-## 2. Design review (skills by name)
-Score every page against the premium checklist and the five first-impression tests in `references/premium-standards.md` (in the smart-website skill).
-1. `impeccable critique` on Home and one inner page.
-2. `taste-skill:design-taste-frontend` critique: anything generic or AI-looking (default gradients, emoji icons, identical card grids, filler copy).
-3. `impeccable audit`: tokens used vs `DESIGN.md` (no stray hex values or fonts), spacing scale, type scale.
-4. Fixes, then `impeccable polish`.
+## 2. Design checks (the output of the phase 8 sub-skill steps is read here, not re-run)
+Score every page against the premium checklist and the five first-impression tests in `references/premium-standards.md`: nothing generic or AI-looking (default gradients, emoji icons, identical card grids, filler copy); tokens used vs `DESIGN.md` (no stray hex values or fonts, `scripts/lint-tokens.mjs`); spacing scale and type scale; one button shape (`scripts/check-buttons.mjs`); rhythm (`scripts/check-rhythm.mjs`).
 
-## 3. Harden and stress test
-`impeccable harden`, plus these checks:
+## 3. Stress tests
 - Forms: empty submit, very long text (20,000 characters), Arabic and emoji, invalid email and phone, double submit, slow network. Error messages are clear; nothing breaks the layout.
 - Layout: long names and headlines do not overflow; no sideways scroll at 320, 390, 768, 1024, 1440 px.
 - Missing images and slow fonts degrade cleanly.
@@ -32,10 +24,10 @@ Score every page against the premium checklist and the five first-impression tes
 Desktop 1440 and phone 390 for every page: hero, nav and mobile menu, CTAs (tel:, WhatsApp, booking), forms, footer. Screenshot each into `qa/screens/`.
 
 ## 5. Performance, accessibility, SEO basics
-Lighthouse (mobile) on Home: Performance 90+, Accessibility 95+, Best Practices 95+, SEO 100. Alt text on every image, one h1 per page, focus states visible, color contrast AA, title and meta description per page, schema present.
+Lighthouse (mobile) on Home and one inner page: Performance 90+, Accessibility 95+, Best Practices 95+, SEO 100. Alt text on every image, one h1 per page, focus states visible, color contrast AA (including light text on light tints), title and meta description per page, schema present. Marquees pause and stop under reduced motion. Paragraphs use `text-wrap: pretty`, headings `balance`.
 
-## 6. Fresh eyes
-Run `hunt-hidden-errors` (Claude, then Codex via council). Verify each claimed issue against the real site before fixing.
+## 6. Hidden-error hunt
+Follow `modules/hunt-hidden-errors` (instructions only). Verify each claimed issue against the real site before fixing.
 
 ## Report: qa/QA-REPORT.md
 Table: check, result, evidence (screenshot or number), fixed (yes/no). Verdict `PASS` only if every requirement is fixed. Label leftovers as suggestions. Show Hadi the verdict and the top 5 fixes made.
