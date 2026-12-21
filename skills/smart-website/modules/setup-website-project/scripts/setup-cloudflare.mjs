@@ -4,7 +4,7 @@
 // Writes wrangler.jsonc (assets from the build folder, 404 handling, no server code) and adds scripts:
 //   cf:preview  = astro build && wrangler dev      (local Workers runtime preview)
 //   cf:deploy   = astro build && wrangler deploy   (ONLY run when Hadi says yes for that exact version)
-// Old Next.js/OpenNext version: see ../LEGACY-FULL.md (reference only).
+// Old Next.js/OpenNext version: removed in 0.5.0 (see git history before 0.5.0).
 import fs from 'node:fs';
 import path from 'node:path';
 import { execSync } from 'node:child_process';

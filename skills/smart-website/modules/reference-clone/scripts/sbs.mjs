@@ -31,6 +31,6 @@ for (const j of jobs) {
     g.drawImage(B, 0, b0 / sb, B.naturalWidth, hb / sb, W * s + 10, 0, W * s, hb * s);
     return cv.toDataURL('image/png').split(',')[1];
   }, { a: url(ref), c: url(build), j, W });
-  writeFileSync(join(out, `sbs-${++n}.png`), Buffer.from(data, 'base64'));
+  writeFileSync(join(out, `sbs-${W}-${++n}.png`), Buffer.from(data, 'base64'));
 }
 await b.close(); console.log('ok', n);

@@ -58,20 +58,20 @@ const inPage = ({ banned, allow, cta }) => {
     }
     if ((el.tagName === 'A' || el.tagName === 'BUTTON') && window.innerWidth < 500) {
       const r = el.getBoundingClientRect(); const isCtl = el.tagName === 'BUTTON' || el.getAttribute('role') === 'button' || el.closest('nav, header') || (cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && !el.closest('p, li, footer'));
-      if (isCtl && (r.width < 44 || r.height < 44)) res.smallTap.push((el.textContent.trim().slice(0, 30)) || el.getAttribute('aria-label') || el.tagName);
+      if (isCtl && !el.closest('[aria-label*=breadcrumb i], .breadcrumb, .breadcrumbs') && (r.width < 44 || r.height < 44)) res.smallTap.push((el.textContent.trim().slice(0, 30)) || el.getAttribute('aria-label') || el.tagName);
     }
   });
   res.families = [...fams];
   if (document.fonts) { document.fonts.forEach(f => { if (f.status === 'loaded') res.fontFaces.loaded++; if (f.status === 'error') res.fontFaces.error++; }); }
   document.querySelectorAll('img').forEach(i => { const r = i.getBoundingClientRect(); if (!r.width) return; if (i.complete && i.naturalWidth === 0) res.brokenImgs.push(i.currentSrc.slice(-60)); else if (i.naturalWidth && i.naturalWidth < r.width * 0.9) res.lowResImgs.push(i.currentSrc.slice(-60)); });
   document.querySelectorAll('body *').forEach(el => { const cs = getComputedStyle(el); const r = el.getBoundingClientRect(); if (cs.opacity === '0' && r.height > 40 && el.textContent.trim().length > 20 && cs.visibility !== 'hidden' && cs.display !== 'none') res.stuckHidden++; });
-  const re = /tel:|wa\.me|whatsapp|book|call|quote|contact|appointment|schedule|get started/i;
+  const re = /tel:|wa\.me|whatsapp|book|call|quote|contact|appointment|schedule|get started|claim|free|visit|start|request|reserve|order|enquir|inquir|consult|check|see my|find out/i;
   const cands = cta ? [...document.querySelectorAll(cta)] : [...document.querySelectorAll('a,button')].filter(e => !e.closest('nav') && re.test((e.textContent + ' ' + (e.getAttribute('href') || ''))));
   for (const e of cands) { if (!vis(e)) continue; const r = e.getBoundingClientRect(); const href = e.getAttribute('href') || ''; const real = e.tagName === 'BUTTON' || (href && href !== '#' && !href.startsWith('javascript')); if (r.top >= 0 && r.bottom <= window.innerHeight && r.width >= 40 && r.height >= 32 && real) { res.ctaAboveFold = true; res.ctaInfo = { text: e.textContent.trim().slice(0, 30), href, w: Math.round(r.width), h: Math.round(r.height) }; break; } }
   const emoji = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   document.querySelectorAll('h1,h2,h3,button,nav a').forEach(e => { if (emoji.test(e.textContent)) res.emojiInUi.push(e.textContent.trim().slice(0, 30)); });
   const h2s = [...document.querySelectorAll('h2')]; let eyebrows = 0; h2s.forEach(h => { const p = h.previousElementSibling; if (p && /^(span|p|div)$/i.test(p.tagName) && p.textContent.trim().length > 0 && p.textContent.trim().length < 32 && (getComputedStyle(p).textTransform === 'uppercase' || /uppercase|tracking/.test(p.className || ''))) eyebrows++; }); res.eyebrowRatio = h2s.length ? +(eyebrows / h2s.length).toFixed(2) : 0;
-  const txt = document.body.innerText.toLowerCase(); ['elevate your', 'next-gen', 'seamless', 'quality you can trust', 'experience the difference', 'unlock the power', 'cutting-edge', 'game-changer', 'world-class'].forEach(c => { if (txt.includes(c)) res.cliches.push(c); });
+  const txt = document.body.innerText.toLowerCase(); ['elevate your', 'next-gen', 'seamless', 'quality you can trust', 'experience the difference', 'unlock the power', 'cutting-edge', 'game-changer', 'world-class', 'tailored solutions', 'holistic approach', 'state-of-the-art', 'second to none'].forEach(c => { if (txt.includes(c)) res.cliches.push(c); });
   return res;
 };
 
@@ -105,7 +105,7 @@ for (let ui = 0; ui < urls.length; ui++) {
       }
       if (process.argv.includes('--states')) {
         mkdirSync(join(out, 'states'), { recursive: true });
-        const groups = { button: 'a[class*=btn],a[class*=button],button:not([aria-expanded])', card: '[class*=card]', accordion: '[aria-expanded],summary' };
+        const groups = { button: 'a[class*=btn],a[class*=button],button:not([aria-expanded])', card: '[class*=card]', accordion: 'main [aria-expanded],main summary,details > summary' };
         for (const [g, sel] of Object.entries(groups)) {
           const el = (await sp.$$(sel))[0]; if (!el) { report.notes.push(`no ${g} found for state screenshots at ${vn}`); continue; }
           try {
@@ -116,7 +116,7 @@ for (let ui = 0; ui < urls.length; ui++) {
             if (g === 'accordion') { await el.click(); await sp.waitForTimeout(350); const box = await el.evaluateHandle(e => e.closest('details, [class*=faq], [class*=accordion], li, div') || e); await box.asElement().screenshot({ path: join(out, 'states', `${name}-${vn}-${g}-open.png`) }); }
           } catch (e) { report.notes.push(`state capture ${g} ${vn}: ${String(e).slice(0, 80)}`); }
         }
-        const last = (await sp.$$('[aria-expanded],summary')).pop();
+        const last = (await sp.$$('main [aria-expanded],main summary,details > summary')).pop();
         if (last) { try { await last.scrollIntoViewIfNeeded(); await last.click(); await sp.waitForTimeout(350); await last.screenshot({ path: join(out, 'states', `${name}-${vn}-accordion-last-open.png`) }); } catch {} }
       }
       await sp.close();

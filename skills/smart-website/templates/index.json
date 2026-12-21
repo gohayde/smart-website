@@ -1,0 +1,4 @@
+{
+  "note": "Qualified bases only. A base appears here after the qualification checks in references/base-templates.md. Empty means the base lane cannot start yet and the standard lane runs.",
+  "bases": []
+}

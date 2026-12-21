@@ -11,43 +11,54 @@
 // with any backfilled phase cannot pass phase 9. Log lines carry the git commit hash.
 // The log is private/phase-log.jsonl (append only) and a line is added to WORKFLOW.md under "## Change log".
 import { existsSync, readFileSync, appendFileSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { join, dirname, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import { registryProblem } from './registry.mjs';
+import { stateProblems, readState } from './state.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
-const cohesion = mode => { const r = spawnSync('node', [join(HERE, 'check-cohesion.mjs'), mode], { encoding: 'utf8' }); return r.status === 0 ? [] : r.stdout.split('\n').filter(l => l.startsWith('- ')).map(l => l.slice(2)); };
+const cohesion = mode => { const r = spawnSync('node', [join(HERE, 'check-cohesion.mjs'), mode], { encoding: 'utf8' }); if (r.status === 0) return []; const l = (r.stdout || '').split('\n').filter(x => x.startsWith('- ')).map(x => x.slice(2)); return l.length ? l : [`check-cohesion ${mode} crashed or printed nothing (exit ${r.status}): ${(r.stderr || '').split('\n').find(Boolean) || 'no message'}. A crashed check is a failed check`]; };
 const [cmd, p, ...rest] = process.argv.slice(2);
-const flag = (n, d) => { const i = rest.indexOf(n); return i > -1 ? rest[i + 1] : d; };
+const flag = (n, d) => { const i = rest.indexOf(n); return i > -1 && rest[i + 1] !== undefined && !String(rest[i + 1]).startsWith('--') ? rest[i + 1] : d; };
 const LOG = 'private/phase-log.jsonl';
 const readLog = () => existsSync(LOG) ? readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : [];
 const doneMap = () => { const m = {}; for (const e of readLog()) { if (e.event === 'done') m[e.phase] = e; if (e.event === 'reopen') delete m[e.phase]; } return m; };
-const lane = () => { const m = doneMap(); return (m[1] && m[1].lane) || flag('--lane', 'scratch'); };
+const lane = () => { const m = doneMap(); const f = ex('private/lane.txt') ? readFileSync('private/lane.txt', 'utf8').trim() : ''; const l = (m[1] && m[1].lane) || flag('--lane') || f || 'scratch'; return l === 'template' ? 'base' : l; };
+// Where a base template lives: the project's own templates/ first, then the skill's (a base is a skill asset, not client code).
+const baseDir = id => [join('templates', id), join(HERE, '..', 'templates', id)].find(d => ex(join(d, 'slots.schema.json')));
 const ex = f => existsSync(f), size = f => ex(f) ? statSync(f).size : 0;
 const files = (d, re) => ex(d) ? readdirSync(d).filter(f => re.test(f)) : [];
 const json = f => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 const NAMES = ['Setup check', 'Lane', 'Interview, research, brief.md', 'Init, look, style sheet, DESIGN.md', 'Reference, sitemap, content, section map', 'Mock and assets (visual approval)', 'Build', 'Score and fix loop', 'Finish on one export', 'Handoff'];
 const NEEDS_APPROVAL = new Set([3, 5, 9]);
+const needsApproval = n => NEEDS_APPROVAL.has(n) && !(n === 3 && lane() === 'base');
 
 
 const sha = f => createHash('sha256').update(readFileSync(f)).digest('hex');
 const RD = 'private/receipts';
-const receipts = () => files(RD, /^\d+-.*\.json$/).sort().map(f => { try { return JSON.parse(readFileSync(join(RD, f), 'utf8')); } catch { return null; } }).filter(Boolean);
-const latest = id => receipts().filter(r => r.id === id && r.status === 'ok').pop();
+const receipts = () => files(RD, /^\d+-.*\.json$/).sort((a, b) => parseInt(a, 10) - parseInt(b, 10)).map(f => { try { return JSON.parse(readFileSync(join(RD, f), 'utf8')); } catch { return null; } }).filter(Boolean);
+const latest = id => receipts().filter(r => r.id === id && r.status === 'ok' && !registryProblem(r)).pop();
+const badLatest = id => { const r = receipts().filter(x => x.id === id && x.status === 'ok').pop(); return r ? registryProblem(r) : ''; };
+const lastNum = (d, re) => Math.max(0, ...files(d, re).map(f => Number((f.match(/\d+/g) || ['0']).pop())));
 const commit = () => { const r = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }); return r.status === 0 ? r.stdout.trim() : 'no-git'; };
-const pages = () => { const sm = json('SITEMAP.json'); return sm && Array.isArray(sm.pages) ? sm.pages.map(p => ((p.slug || 'home').replace(/^\/|\/$/g, '') || 'home').replace(/\//g, '-')) : ['home']; };
-const lastRound = () => Math.max(0, ...files('private', /^score-\d+\.md$/).map(f => Number(f.match(/\d+/)[0])));
+const homeFirst = () => /Scope:\s*home-first/i.test(ex('SCOPE.md') ? readFileSync('SCOPE.md', 'utf8') : '');
+const inScope = pgs => homeFirst() ? pgs.filter(p => !p.slug || /^\/?(home)?\/?$/.test(p.slug)) : pgs;
+const pages = () => { const sm = json('SITEMAP.json'); return sm && Array.isArray(sm.pages) && inScope(sm.pages).length ? inScope(sm.pages).map(p => ((p.slug || 'home').replace(/^\/|\/$/g, '') || 'home').replace(/\//g, '-')) : ['home']; };
+const lastRound = () => lastNum('private', /^score-\d+\.md$/);
 // Receipt ids each phase needs (ids are set by --id when the receipt is made).
+// Shape once per distinct layout, not once per page (v0.5.0): pages that share a layout family list it in SITEMAP.json as "layout"; no layout means one family per page.
+const layoutShapes = () => { const sm = json('SITEMAP.json'); if (!sm || !Array.isArray(sm.pages)) return ['impeccable-shape-home']; const sc = inScope(sm.pages); if (!sc.length) return ['impeccable-shape-home']; const fam = new Set(sc.map(p => ((p.layout || p.slug || 'home') + '').replace(/^\/|\/$/g, '').replace(/\//g, '-') || 'home')); return [...fam].map(f => `impeccable-shape-${f}`); };
 function required(n) {
   const L = lane();
   switch (n) {
     case 0: return ['tool-check'];
     case 1: return ['lane'];
     case 2: return ['research-competitors', ...(L === 'reference' ? ['reference-breakdown'] : [])];
-    case 3: return ['impeccable-init', 'impeccable-shape-site', 'impeccable-document', 'style-sheet-image'];
-    case 4: return ['sitemap-builder', 'website-pass', 'rhythm'];
-    case 5: return ['mock-images', 'assets', 'approval'];
-    case 6: return [...pages().map(p => `impeccable-shape-${p}`), 'impeccable-extract', 'build', 'lint-tokens'];
+    case 3: return L === 'base' ? ['impeccable-init'] : ['impeccable-init', 'impeccable-shape-site', 'impeccable-document', 'style-sheet-image'];
+    case 4: return L === 'base' ? ['website-pass', 'slots-validated'] : ['sitemap-builder', 'website-pass', 'rhythm'];
+    case 5: return L === 'base' ? ['approval'] : ['mock-images', 'assets', 'approval'];
+    case 6: return L === 'base' ? ['build', 'lint-tokens'] : [...layoutShapes(), 'impeccable-extract', 'build', 'lint-tokens'];
     case 7: { const n7 = lastRound() || 1; return [`detect-${n7}`, `audit-page-${n7}`, `critique-${n7}`, `score-${n7}`, `check-rhythm-${n7}`, `check-buttons-${n7}`, `lint-tokens-${n7}`]; }
     case 8: return ['impeccable-polish', 'impeccable-harden', 'impeccable-clarify', 'lint-tokens-final', 'checker', 'lighthouse', 'contact-test', 'export'];
     case 9: return ['handoff'];
@@ -58,7 +69,9 @@ function verifyReceipts(n) {
   const bad = [];
   for (const id of required(n)) {
     const r = latest(id);
+    if (!r && badLatest(id)) { bad.push(`${badLatest(id)}; a receipt that does not match the registry does not count`); continue; }
     if (!r) { bad.push(`missing receipt "${id}" (node scripts/run-skill.mjs ... --id ${id}); a file existing is not proof the step ran`); continue; }
+    for (const rd of r.reads || []) { if (!ex(rd.path)) bad.push(`receipt "${id}": input ${rd.path} is gone`); else if (sha(rd.path) !== rd.sha256) bad.push(`receipt "${id}": input ${rd.path} was edited after the check ran; run the check again`); }
     for (const w of r.writes || []) {
       if (!ex(w.path)) bad.push(`receipt "${id}": output ${w.path} is gone`);
       else if (sha(w.path) !== w.sha256) bad.push(`receipt "${id}": ${w.path} was edited after the receipt (hash differs). Re-run the owner skill, or make a new receipt with --reason "<why>"`);
@@ -105,7 +118,8 @@ function verify(n) {
     if (L === 'scratch') need('private/DIRECTION-BRIEF.md', 300);
     if (ex('brief.md') && /\b(TODO|TBD|\[ask\])\b/i.test(readFileSync('brief.md', 'utf8'))) bad.push('brief.md still has TODO/TBD/[ask] gaps; research or ask them');
   }
-  if (n === 3) {
+  if (n === 3 && L === 'base') { need('PRODUCT.md', 200); need('private/BASE.json', 10); const bj = json('private/BASE.json'); if (!bj || !bj.base || !bj.preset) bad.push('private/BASE.json needs { "base": "<id from templates/index.json>", "preset": "<token preset id>" }'); }
+  else if (n === 3) {
     need('PRODUCT.md', 200); need('private/style-sheet.html', 500); need('DESIGN.md', 300);
     const dd = ex('DESIGN.md') ? readFileSync('DESIGN.md', 'utf8') : '';
     for (const t of ['--s-dark', '--s-light', '--s-tint', '--s-band', '--s-image']) if (!dd.includes(t)) bad.push(`DESIGN.md does not define surface token ${t}`);
@@ -114,7 +128,8 @@ function verify(n) {
     need('private/style-sheet.png', 1000);
     if (!/card/i.test(dd)) bad.push('DESIGN.md has no card component spec (one card: image ratio, icon slot, title, 2 lines, one action)');
   }
-  if (n === 4) {
+  if (n === 4 && L === 'base') { need('SCOPE.md', 100); need('content/site.json', 20); const bj = json('private/BASE.json'); if (bj && bj.base) { const bd = baseDir(bj.base); const sch = bd ? join(bd, 'slots.schema.json') : null; if (!sch) bad.push(`no base "${bj.base}" with a slots.schema.json in ./templates or in the skill's templates/ (templates/index.json lists qualified bases; none yet means use the standard lane)`); else { const r = spawnSync('node', [join(HERE, 'validate-slots.mjs'), '--schema', sch], { encoding: 'utf8' }); if (r.status !== 0) bad.push('validate-slots failed: ' + (r.stdout || r.stderr).split('\n').filter(Boolean).slice(0, 4).join(' | ')); } } }
+  else if (n === 4) {
     need('SCOPE.md', 100); need('content/site.json', 20); need('SITEMAP.json', 50); need('SECTION-MAP.json', 50); need('RHYTHM.md', 40);
     const rs = ex('private/REQUIRED-SECTIONS.md') ? readFileSync('private/REQUIRED-SECTIONS.md', 'utf8') : '';
     if (!/Signed off:\s*yes/i.test(rs)) bad.push('private/REQUIRED-SECTIONS.md is missing or has no "Signed off: yes" line');
@@ -131,12 +146,12 @@ function verify(n) {
       for (const r of rows) if (!r.component || !r.source) bad.push(`page "${slug}": section-map row ${r.section_id} needs component and source`);
     }
   }
-  if (n === 5) {
-    if (L === 'base') { if (!files('private/populated', /\.(png|jpe?g)$/i).length) bad.push('no populated screenshots in private/populated/'); }
-    else if (!files('private/mocks', /\.(png|jpe?g)$/i).length) bad.push('no mock images in private/mocks/');
+  if (n === 5 && L === 'base') { if (!files('private/populated', /\.(png|jpe?g)$/i).length) bad.push('no populated screenshots in private/populated/ (Home and one service page, at 1440 and 390)'); need('private/ASSET-MANIFEST.json', 10); }
+  else if (n === 5) {
+    if (!files('private/mocks', /\.(png|jpe?g)$/i).length) bad.push('no mock images in private/mocks/');
     need('private/ASSET-MANIFEST.json', 10); need('private/CUT-LOG.md', 40);
     { const sec0 = json('SECTION-MAP.json'); const nHome = sec0 && sec0.routes && (sec0.routes.home || []).length; const sbs = files('private/sbs', /\.(png|jpe?g)$/i); if (!sbs.filter(f => /1440/.test(f)).length || !sbs.filter(f => /390/.test(f)).length || (nHome && sbs.filter(f => /1440/.test(f)).length < nHome) || (nHome && sbs.filter(f => /390/.test(f)).length < nHome)) bad.push('private/sbs/ needs one reference-beside-build image per Home section at 1440 and at 390 (file names contain 1440 or 390)');
-      const l5 = readLog().filter(e => e.event === 'done' && e.phase === 5).pop(); const sig = sec0 && sec0.routes ? createHash('sha256').update(JSON.stringify(Object.entries(sec0.routes).map(([k, v]) => [k, v.map(r => r.section_id)]))).digest('hex').slice(0, 16) : ''; if (l5 && l5.sectionSig && l5.sectionSig !== sig) bad.push('the section order or count changed after Hadi approved the mocks; the approval no longer applies. Reopen phase 5 and get a new yes'); }
+      const l5 = readLog().filter(e => e.event === 'done' && e.phase === 5).pop(); const sig = sec0 && sec0.routes ? createHash('sha256').update(JSON.stringify(Object.entries(sec0.routes).filter(([k]) => !homeFirst() || k === 'home').map(([k, v]) => [k, v.map(r => r.section_id)]))).digest('hex').slice(0, 16) : ''; if (l5 && l5.sectionSig && l5.sectionSig !== sig) bad.push('the section order or count changed after Hadi approved the mocks; the approval no longer applies. Reopen phase 5 and get a new yes'); }
     if (!files('private', /^rhythm-strip\.(png|jpe?g)$/i).length) bad.push('no private/rhythm-strip.png (coloured-block picture of the section rhythm; Hadi approves it with the mocks)');
     const man = json('private/ASSET-MANIFEST.json'), sec5 = json('SECTION-MAP.json');
     if (man && sec5 && sec5.routes) {
@@ -147,10 +162,14 @@ function verify(n) {
       }
     }
   }
-  if (n === 6) { if (!ex('dist/index.html') && !ex('out/index.html') && !ex('.next')) bad.push('no build output (out/index.html or dist/index.html)'); bad.push(...cohesion('tokens')); need('package.json', 20); }
+  if (n === 6) {
+    const ag6 = ex('AGENTS.md') ? readFileSync('AGENTS.md', 'utf8') : ''; const stk = ((ag6.match(/^\s*(?:\*\*)?Stack(?:\*\*)?:\s*`?([\w-]+)/im) || [])[1] || 'astro-static').toLowerCase(); const bo = ((ag6.match(/^\s*(?:\*\*)?Build output(?:\*\*)?:\s*`?([\w./-]+)/im) || [])[1] || (stk === 'nextjs-static' ? 'out' : stk === 'plain-html' ? '.' : 'dist')).replace(/\/$/, '');
+    if (!ex(join(bo, 'index.html'))) bad.push(`no build output ${bo}/index.html for stack ${stk} (set "Build output:" in AGENTS.md if it differs)`);
+    bad.push(...cohesion('tokens')); if (stk !== 'plain-html') need('package.json', 20);
+  }
   if (n === 7) {
-    const sc = files('private', /^score-\d+\.md$/); if (!sc.length) bad.push('no private/score-N.md');
-    const au = files('private', /^audit-/).sort(); const last = au.length ? join('private', au[au.length - 1], 'report.json') : null;
+    const sc = files('private', /^score-\d+\.md$/).sort((a, b) => Number(a.match(/\d+/)) - Number(b.match(/\d+/))); if (!sc.length) bad.push('no private/score-N.md');
+    const au = files('private', /^audit-\d+$/).sort((a, b) => Number(a.match(/\d+/)) - Number(b.match(/\d+/))); const last = au.length ? join('private', au[au.length - 1], 'report.json') : null;
     if (!last || !ex(last)) bad.push('no audit report (private/audit-N/report.json)');
     else if (!files(join('private', au[au.length - 1], 'states'), /\.png$/i).length) bad.push('no state screenshots: run audit-page.mjs with --states (hover, focus, open, last accordion item)');
     {
@@ -172,7 +191,7 @@ function verify(n) {
 }
 
 const RED = s => `\x1b[31m${s}\x1b[0m`, YEL = s => `\x1b[33m${s}\x1b[0m`;
-const approvedFiles = n => n === 3 ? ['private/style-sheet.png'] : n === 5 ? [...files('private/mocks', /\.(png|jpe?g)$/i).map(f => 'private/mocks/' + f), ...files('private/populated', /\.(png|jpe?g)$/i).map(f => 'private/populated/' + f), ...files('private/sbs', /\.(png|jpe?g)$/i).map(f => 'private/sbs/' + f), ...files('private', /^rhythm-strip\.(png|jpe?g)$/i).map(f => 'private/' + f)] : [];
+const approvedFiles = n => n === 3 && lane() === 'base' ? [] : n === 9 ? files('private/export-shots', /\.(png|jpe?g)$/i).map(f => 'private/export-shots/' + f) : n === 3 ? ['private/style-sheet.png'] : n === 5 ? [...files('private/mocks', /\.(png|jpe?g)$/i).map(f => 'private/mocks/' + f), ...files('private/populated', /\.(png|jpe?g)$/i).map(f => 'private/populated/' + f), ...files('private/sbs', /\.(png|jpe?g)$/i).map(f => 'private/sbs/' + f), ...files('private', /^rhythm-strip\.(png|jpe?g)$/i).map(f => 'private/' + f)] : [];
 // Full verification of a phase that was logged done: files, receipts, approved hashes.
 function verifyDone(i, e) {
   if (e.backfill) return []; // backfilled: nothing to verify, and status and phase 9 say so
@@ -194,25 +213,49 @@ if (cmd === 'status') {
   for (const [k, v] of Object.entries(vers)) if (v.size > 1) console.log(YEL(`\nWARNING: ${k} changed version mid-project (${[...v].join(' -> ')}). Re-run the gates that used it.`));
   console.log(`\n${rc.length} receipts total.`);
 } else if (cmd === 'check') {
-  const n = Number(p); const m = doneMap(); const miss = [];
+  const n = Number(p); if (!Number.isInteger(n) || n < 0 || n >= NAMES.length) { console.log(`phase must be 0 to ${NAMES.length - 1}`); process.exit(2); }
+  const m = doneMap(); const miss = [];
   for (let i = 0; i < n; i++) { if (!m[i]) { miss.push(`phase ${i} (${NAMES[i]}) is not logged done`); continue; } const b = verifyDone(i, m[i]); if (b.length) miss.push(`phase ${i} outputs or receipts changed or removed: ${b.join('; ')}`); }
   if (n === 9 && Object.values(m).some(e => e.backfill)) miss.push('a backfilled gate exists: phase 9 refuses');
+  if (n >= 6) for (const i of [3, 4, 5]) if (m[i] && m[i].backfill) miss.push(`phase ${i} (${NAMES[i]}) was BACKFILLED, NOT VERIFIED. The build may not start on an unverified look, sitemap or mock. Reopen it and redo it with receipts`);
+  if (n > 0) miss.push(...stateProblems({}));
   if (miss.length) { console.log(`GATE CLOSED for phase ${n} (${NAMES[n] || ''}). Do not start it.\n- ` + miss.join('\n- ')); process.exit(1); }
   console.log(`GATE OPEN for phase ${n}`);
 } else if (cmd === 'done') {
-  const n = Number(p); const backfill = flag('--backfill'); const bad = backfill ? [] : verify(n);
+  const n = Number(p); if (!Number.isInteger(n) || n < 0 || n >= NAMES.length) { console.log(`phase must be 0 to ${NAMES.length - 1}`); process.exit(2); }
+  const backfill = flag('--backfill'); const bad = backfill ? [] : verify(n);
+  if (n === 0 && !backfill) bad.push(...stateProblems({ init: true })); else if (n > 0) bad.push(...stateProblems({}));
+  if (n >= 6 && !backfill) for (const i of [3, 4, 5]) if (doneMap()[i] && doneMap()[i].backfill) bad.push(`phase ${i} was BACKFILLED, NOT VERIFIED; reopen and redo it with receipts before phase ${n}`);
   if (!backfill) bad.push(...verifyReceipts(n)); else if (n === 9) bad.push('phase 9 cannot be backfilled');
-  if (NEEDS_APPROVAL.has(n) && !flag('--approved')) bad.push('this phase needs Hadi\'s explicit yes: pass --approved "<exact version he approved>"');
-  const m = doneMap(); for (let i = 0; i < n; i++) { if (!m[i]) { bad.push(`earlier phase ${i} (${NAMES[i]}) is not logged done`); continue; } if (!m[i].backfill) { const b = verifyReceipts(i); if (b.length) bad.push(`earlier phase ${i} has no valid receipts: ${b[0]}`); } }
+  if (needsApproval(n) && !flag('--approved')) bad.push('this phase needs Hadi\'s explicit yes: pass --approved "<exact version he approved>"');
+  if (needsApproval(n) && !flag('--approved-quote')) bad.push('log his own words with the yes: --approved-quote "<what he wrote, e.g. I think I approved it>" [--approved-ref "<date or message id>"]. A yes in words counts when a card was never tapped; a vague maybe ("don\'t do anything") is a HOLD, not a yes');
+  if (needsApproval(n) && /\b(hold|pause|don.t do anything|do nothing|not yet|stop)\b/i.test(flag('--approved-quote', ''))) bad.push('the quoted words contain a hold ("' + flag('--approved-quote') + '"); get a clean yes first');
+  const m = doneMap(); for (let i = 0; i < n; i++) { if (!m[i]) { bad.push(`earlier phase ${i} (${NAMES[i]}) is not logged done`); continue; } if (!m[i].backfill) { const b = verifyDone(i, m[i]); if (b.length) bad.push(`earlier phase ${i} is no longer valid: ${b[0]}`); } }
   if (n === 9 && Object.values(m).some(e => e.backfill)) bad.push('a backfilled gate exists: phase 9 refuses');
   if (bad.length) { console.log(`NOT DONE: phase ${n} (${NAMES[n]}).\n- ` + bad.join('\n- ')); process.exit(1); }
   mkdirSync('private', { recursive: true });
   const approvedHashes = {}; for (const f of approvedFiles(n)) approvedHashes[f] = sha(f);
-  const sec = json('SECTION-MAP.json'); const sectionSig = n === 5 && sec && sec.routes ? createHash('sha256').update(JSON.stringify(Object.entries(sec.routes).map(([k, v]) => [k, v.map(r => r.section_id)]))).digest('hex').slice(0, 16) : undefined;
-  const entry = { event: 'done', phase: n, name: NAMES[n], at: new Date().toISOString(), commit: commit(), approved: flag('--approved'), approvedHashes: Object.keys(approvedHashes).length ? approvedHashes : undefined, sectionSig, note: flag('--note', ''), backfill: backfill || undefined, lane: n === 1 ? flag('--lane', 'scratch') : undefined };
+  const sec = json('SECTION-MAP.json'); const sectionSig = n === 5 && sec && sec.routes ? createHash('sha256').update(JSON.stringify(Object.entries(sec.routes).filter(([k]) => !homeFirst() || k === 'home').map(([k, v]) => [k, v.map(r => r.section_id)]))).digest('hex').slice(0, 16) : undefined;
+  const entry = { event: 'done', phase: n, name: NAMES[n], at: new Date().toISOString(), commit: commit(), approved: flag('--approved'), approvedQuote: flag('--approved-quote'), approvedRef: flag('--approved-ref'), approvedHashes: Object.keys(approvedHashes).length ? approvedHashes : undefined, sectionSig, note: flag('--note', ''), backfill: backfill || undefined, lane: n === 1 ? flag('--lane', 'scratch') : undefined };
   appendFileSync(LOG, JSON.stringify(entry) + '\n');
   if (ex('WORKFLOW.md')) appendFileSync('WORKFLOW.md', `\n- ${entry.at.slice(0, 10)} phase ${n} (${NAMES[n]}) ${backfill ? 'BACKFILLED, NOT VERIFIED (' + backfill + ')' : 'verified done with receipts'}; commit ${entry.commit}${entry.approved ? '; Hadi approved: ' + entry.approved : ''}${entry.note ? '; ' + entry.note : ''}`);
   console.log(`logged: phase ${n} (${NAMES[n]}) ${backfill ? RED('BACKFILLED, NOT VERIFIED') : 'done'}`);
+} else if (cmd === 'guard') {
+  // A guest agent (Codex, Gemini) works in a git worktree, where the git-ignored private/ folder does not exist. Read the gate log from the main checkout.
+  if (!ex(LOG)) { const g = spawnSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }); if (g.status === 0) { const root = resolve(process.cwd(), g.stdout.trim(), '..'); if (existsSync(join(root, LOG))) process.chdir(root); } }
+  // Enforced at the doors: run by the pre-push hook, the `prebuild` script and before merge (see scripts/install-hooks.mjs).
+  const door = p; const m = doneMap(); const miss = [];
+  const need = door === 'merge' ? 9 : (lane() === 'base' ? 5 : 6);
+  if (door === 'build' && (process.env.CI || process.env.CF_PAGES)) { console.log('guard build: running in CI (private/ is not there). The merge door (gate.mjs guard merge) is the enforcement; skipping here'); process.exit(0); }
+  for (let i = 0; i < need; i++) { if (!m[i]) { miss.push(`phase ${i} (${NAMES[i]}) is not logged done`); continue; } const b = verifyDone(i, m[i]); if (b.length) miss.push(`phase ${i}: ${b[0]}`); }
+  if (door === 'merge') for (const [i, e] of Object.entries(m)) if (e.backfill) miss.push(`phase ${i} is BACKFILLED, NOT VERIFIED`);
+  if (door !== 'merge') for (const i of [3, 4, 5]) if (m[i] && m[i].backfill) miss.push(`phase ${i} was BACKFILLED; the build door stays shut`);
+  if (door === 'push') { let d = spawnSync('git', ['diff', '--name-only', '@{upstream}...HEAD'], { encoding: 'utf8' }); if (d.status !== 0) d = spawnSync('git', ['diff', '--name-only', 'origin/HEAD...HEAD'], { encoding: 'utf8' }); if (d.status !== 0) d = spawnSync('git', ['show', '--name-only', '--pretty=', 'HEAD'], { encoding: 'utf8' }); const touched = d.status === 0 ? d.stdout.split('\n').some(f => /^(src|public)\//.test(f)) : true; if (!touched) { console.log('guard push: no site files in this push, open'); process.exit(0); } }
+  if (!['build', 'push', 'merge'].includes(door)) { console.log('usage: gate.mjs guard build|push|merge'); process.exit(2); }
+  miss.push(...stateProblems({}));
+  if (miss.length) { console.log(`GUARD ${door.toUpperCase()} CLOSED. The workflow has not earned this step.\n- ` + miss.join('\n- ')); process.exit(1); }
+  console.log(`guard ${door} open`);
 } else if (cmd === 'reopen') {
+  mkdirSync('private', { recursive: true });
   appendFileSync(LOG, JSON.stringify({ event: 'reopen', phase: Number(p), at: new Date().toISOString(), note: flag('--note', '') }) + '\n'); console.log('reopened', p);
-} else { console.log('usage: gate.mjs status | check <n> | done <n> [--approved v] [--note t] [--lane l] [--backfill "reason"] | reopen <n>'); process.exit(2); }
+} else { console.log('usage: gate.mjs status | check <n> | done <n> [--approved v --approved-quote "his words"] [--note t] [--lane l] [--backfill "reason"] | guard build|push|merge | reopen <n>'); process.exit(2); }
