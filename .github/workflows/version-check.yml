@@ -1,0 +1,19 @@
+name: version-check
+on: pull_request
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Plugin version must change when skills change
+        run: |
+          base=origin/${{ github.base_ref }}
+          if git diff --name-only $base...HEAD | grep -q '^skills/'; then
+            a=$(git show $base:.claude-plugin/plugin.json | grep '"version"')
+            b=$(grep '"version"' .claude-plugin/plugin.json)
+            [ "$a" != "$b" ] || { echo "skills/ changed but .claude-plugin/plugin.json version did not"; exit 1; }
+            m=$(grep -o '"version": "[^"]*"' .claude-plugin/marketplace.json | cut -d'"' -f4)
+            p=$(grep -o '"version": "[^"]*"' .claude-plugin/plugin.json | cut -d'"' -f4)
+            [ "$m" = "$p" ] || { echo "marketplace.json version ($m) and plugin.json version ($p) differ"; exit 1; }
+          fi
