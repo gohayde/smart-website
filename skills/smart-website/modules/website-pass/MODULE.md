@@ -5,7 +5,7 @@ description: Turn one messy paste of raw business info (Google Maps, Instagram, 
 
 > **/smart-website contract:** runs in phase 4 and writes `content/<slug>.json` per page (internal, never shown to Hadi). Content comes from the facts file and research, not pasted from the client.
 
-> **Smart-website overrides:** (1) No per-section keep-or-replace questions and no copy-paste wrapper output: write `content/<slug>.json` directly and silently. (2) In the base lane run in **slot-fill mode**: output strictly against `slots.schema.json`, then `node scripts/validate-slots.mjs`. (3) Load `references/copy-rules.md` (banned phrases, Arabic and RTL). (4) Service-page recipe: keyword H1, short intro, the real sub-services, why choose us, areas served, `tel:` call link, and local FAQs only for real questions; never pad to a fixed count. (5) Shared business facts live only in `content/site.json`.
+> **Smart-website overrides:** (1) No per-section keep-or-replace questions and no copy-paste wrapper output: write `content/<slug>.json` directly and silently. (2) In the base lane run in **slot-fill mode**: output strictly against `slots.schema.json`, then `node scripts/validate-slots.mjs`. (3) Load `references/copy-rules.md` (banned phrases, Arabic and RTL). (4) Service-page recipe: keyword H1, short intro, the real sub-services, why choose us, areas served, `tel:` call link, and local FAQs only for real questions; never pad to a fixed count. (5) Shared business facts live only in `content/site.json`. (6) Use the prompt and output shape in `references/content-json-prompt.md` as the starting point; where it differs from the long recipe below, the prompt file and `SKILL.md` win.
 
 
 # Website Pass
