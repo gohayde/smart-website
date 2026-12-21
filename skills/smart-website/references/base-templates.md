@@ -18,7 +18,7 @@ Slot files: `content/site.json` (shared business facts), `content/<slug>.json` p
 | 1 | Pick a qualified base from `templates/index.json` for the trade. None qualified: use the standard lane. | chosen base id | none |
 | 2 | Phase 2 research for this business (facts, competitors, photos). Reuse the base trade research, never its facts. | `docs/onboarding.json`, `PRODUCT.md` seeded from facts and the main action | none |
 | 3 | Phase 3 B and D only (backend, missing facts), plus feature questions batched in one popup. | `SCOPE.md` | none |
-| 4 | Fill content against `slots.schema.json` (website-pass slot-fill mode), then run `node scripts/validate-slots.mjs`. | `content/*.json`, validator passes | none |
+| 4 | Fill content against `slots.schema.json` (website-pass slot-fill mode with the prompt in `references/content-json-prompt.md`), then run `node scripts/validate-slots.mjs`. | `content/*.json`, validator passes | none |
 | 5-fast | Pick a token preset and one signature variant that fits the business real material; drop verified photos and logo by slot; build the preview; render the populated Home and one service page at 1440 and 390. | populated screenshots | **Hadi approves the populated screenshots** |
 | 6 | Build is the fill; run the layer exit checks. | preview | none |
 | 7-fast | Audit script on every route plus the rubric on Home, one service page, Contact. Usually 1 to 2 rounds. | score file | exit rules |

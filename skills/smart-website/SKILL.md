@@ -71,7 +71,7 @@ Run `node scripts/gate.mjs check 3` first.
 Run `node scripts/gate.mjs check 4` first. No sitemap, no content and no section map means no build, ever.
 1. Reference lane: `modules/reference-clone` measures and records the reference sections; from scratch: design the sections from `DIRECTION-BRIEF.md`; base lane: use the base sections.
 2. Write `SCOPE.md` from the brief (pages, backend, main action, goals, what is out).
-3. `modules/sitemap-builder` writes `SITEMAP.json` (Home, one page per service, About, Contact, privacy, 404). `modules/website-pass` writes `content/site.json` and `content/<slug>.json` for every page (read `references/copy-rules.md`). Service page: keyword H1, short intro, real sub-services, why choose us, areas served, `tel:` call link, local FAQs for real questions only; fewer than three verified 5-star reviews means no reviews section.
+3. `modules/sitemap-builder` writes `SITEMAP.json` (Home, one page per service, About, Contact, privacy, 404). `modules/website-pass` writes `content/site.json` and `content/<slug>.json` for every page using the content JSON prompt in `references/content-json-prompt.md` (benefits first, structure chosen by niche, no styling, no emojis) and `references/copy-rules.md`. Service page: keyword H1, short intro, real sub-services, why choose us, areas served, `tel:` call link, local FAQs for real questions only; fewer than three verified 5-star reviews means no reviews section.
 4. **Mix our style onto the reference:** write `SECTION-MAP.json` (`{ "routes": { "<slug>": [ { "section_id", "component", "variant", "source": "reference|base|new", "mobile" } ] } }`). Keep the reference sections that fit, change layouts where the content needs it, add new sections for content the reference has no place for, and set mobile behaviour. Every sitemap section needs a row. Our colours, fonts and radius from `DESIGN.md` apply to all.
 5. Summarise in one short message (facts, keyword, sitemap, section map highlights, fonts, backend, gaps) and ask "Ready to build?" Go (Recommended) / Change something.
 **Gate:** `node scripts/gate.mjs done 4` (checks every page has content and every section is mapped).
@@ -135,6 +135,7 @@ Detailed sub-processes, read when their phase starts. They are plain files (`MOD
 - `references/stack-and-state.md`: stack, state, file chain, contact adapters, tools, time budgets, template export.
 - `references/principles-library.md`: open library of feature questions; Hadi adds new principles over time.
 - `references/copy-rules.md`: banned phrases, Arabic and RTL, copy limits.
+- `references/content-json-prompt.md`: the content JSON prompt (from the 1-hour website video), adapted to our rules.
 - `scripts/validate-slots.mjs`: validates content against a base `slots.schema.json` before building.
 - `references/style-sheet.md`: what the style sheet must contain and how it is logged.
 - `scripts/gate.mjs`: the hard phase gates and log.
