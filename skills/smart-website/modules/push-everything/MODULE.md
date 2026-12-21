@@ -13,6 +13,7 @@ Stage, commit, and push all pending changes in this repo to GitHub in one go.
 
 1. Run `git status` to see what's changed (modified, added, deleted, untracked).
 2. **Secret and privacy check before staging.** Confirm `private/` is in `.gitignore` and nothing under `private/`, `.env*`, `*.pem`, `*.key`, `credentials*`, contracts or raw client intake is staged or tracked (`git ls-files private`). Scan the diff for key-like strings (`sk-`, `AKIA`, `ghp_`, `-----BEGIN`). If found: unstage, warn Hadi, and stop. If old commits already contain private files, stop and ask before pushing. Never push secrets silently.
+2b. **Preview checks.** In a /smart-website project with a running preview, run `node <skill-dir>/scripts/preview-check.mjs --urls <preview routes>` (cohesion: rhythm, raw hex, fluff budget; audit Floor checks: overflow, console errors, focus order, reduced motion). If it fails, fix first; do not push a failing preview unless Hadi says so.
 3. Stage everything: `git add -A`
 4. Run `git status` again to confirm exactly what's staged.
 5. Write a concise commit message summarizing the changes (why, not just what), following the repo's recent commit style (`git log --oneline -5`).

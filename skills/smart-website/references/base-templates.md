@@ -12,6 +12,9 @@ templates/<base>/fixtures/           neutral content (max-length copy, sparse pr
 ```
 Slot files: `content/site.json` (shared business facts), `content/<slug>.json` per route. Presentation never lives in a slot.
 
+## What a saved template contains (Astro)
+A template is a copy of a qualified site's reusable parts: `src/components/sections/*.astro` (each takes typed props that match its slots), `src/components/ui/` (card, button, form step, accordion), `src/styles/tokens.css` and the presets, `slots.schema.json`, fixtures, `SECTION-MAP.json` and `RHYTHM.md` as the default order, and the page files that place sections in order. Cloning a template for a new client is: copy the folder, fill `content/*.json`, pick a preset, validate. Section variants are props (`variant="split"`), never a fork of the file. Clients on another stack are not saved as bases until migrated.
+
 ## Phase table for the base lane (replaces phases 3 to 6 of the standard lane)
 | Step | What | Output | Gate |
 | --- | --- | --- | --- |

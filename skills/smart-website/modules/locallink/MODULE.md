@@ -26,6 +26,7 @@ Give the user a working `http://localhost:<random-port>` link for the **current 
    - PowerShell: `Start-Process -FilePath "cmd.exe" -ArgumentList "/c", "<command>" -WorkingDirectory "<project root>" -WindowStyle Hidden`
    - Vite: `npm run dev -- --port <port>`
    - Next.js: `npm run dev -- -p <port>`
+   - Astro: `npm run dev -- --port <port>` (preview of the built site: `npm run preview -- --port <port>`)
    - CRA: set `PORT=<port>` env var then `npm start`
    - Static: `npx serve -l <port>` or `python -m http.server <port>`
 

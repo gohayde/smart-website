@@ -17,6 +17,11 @@ File: `private/style-sheet.html` (open in Chrome; screenshot saved as `private/s
 - **Motion:** page-load sequence, scroll reveal, stagger, hover, accordion, marquee or counter if used, with timings and easing; reduced-motion behaviour. Show them live in the HTML (hover/scroll), plus a stills strip in the PNG.
 - **Voice sample:** headline, sub line, button labels, and one short paragraph in the real tone.
 
+- **Surfaces:** the five surfaces (`--s-dark`, `--s-light`, `--s-tint`, `--s-band`, `--s-image`) each with text, border and accent colour, shown as stacked strips in a legal rhythm (no two dark touching, band only between light or light and dark).
+- **One grid:** container width, 12 columns, four vertical spacing steps, drawn as an overlay on one sample page.
+- **One card:** the single card component (fixed image ratio, icon slot, title, two lines, one action) in every use, with the shared stagger offset token.
+- **States:** hover, focus, open and active for accordion (first and last item), cards, buttons and each form step.
+
 ## Rules
 - Built from tokens only; `DESIGN.md` is written from it (colours, fonts, scale, radius pair, button, card and motion rules) and logged by `gate.mjs done 3`.
 - If Hadi dislikes any item, fix it here once; every page inherits the fix.

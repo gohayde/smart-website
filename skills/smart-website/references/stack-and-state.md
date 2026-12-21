@@ -14,12 +14,18 @@ One place for the contracts every phase relies on. Why: the modules were written
 
 One source of business facts: `content/site.json` (name, phone, address, hours, socials, nav, footer, LocalBusiness data), re-exported by `src/lib/site-data.ts`. Route content lives in `content/<slug>.json`. Presentation lives only in the token file. A slot never holds a colour or font.
 
+## Stack declaration (phase 0, once)
+`AGENTS.md` carries one line: `Stack: astro-static` (the default since 2026-12-21), `nextjs-static`, `plain-html` or `other: <name>`, plus the build command and output folder (`dist/` for Astro, `out/` for Next.js). **Phase 0 looks at the existing repo first**: if `package.json` or the folder already holds a framework (`astro`, `next`, none), the declared line must match what is really there. `gate.mjs` reads `package.json` and fails on a mismatch (this is the Rambrij mistake: the repo and the skill disagreed and nobody checked). A new project gets `astro-static`. An existing project on another stack is kept unless Hadi decides to migrate (`modules/stack-migrate`), and the choice is logged in `WORKFLOW.md`. For a non-default stack, the standard stack below still sets the rules (tokens, fonts, icons, host, contact adapter, no publishing); only the framework words change.
+
 ## Standard stack (one answer, so modules stop disagreeing)
-- Next.js App Router with **static export** (`output: 'export'`), TypeScript, Tailwind, shadcn/ui on Radix.
-- Icons: **Phosphor** (ignore Lucide in `stack-migrate`).
+- **Astro static output** (default `output: 'static'`), TypeScript, Tailwind v4 (`@tailwindcss/vite`). Why this stack: plain HTML with almost no JavaScript (fastest loads, best Core Web Vitals and local SEO), sections are reusable `.astro` components with typed props (the named slots of `references/base-templates.md`), and a finished site is saved as a template by copying its section components, tokens and schema.
+- Sections: one file per section in `src/components/sections/*.astro`, props typed from `content/<slug>.json`. Shared pieces (card, button, form step) in `src/components/ui/`. Pages in `src/pages/` read their content JSON and place sections in `SECTION-MAP.json` order. Use native HTML for accordions (`<details>`) and tabs where possible.
+- Interactivity: small islands only where needed (`client:visible` or `client:idle`): the one-question-at-a-time form, the mobile menu, sliders, the tool the brief asks for. React or Preact islands are allowed; nothing else ships JavaScript. Build on Radix primitives inside an island only when a real accessibility need exists.
+- SEO: Astro sitemap integration, per-page `<title>`, description, canonical and JSON-LD from `content/site.json` and the page content only.
+- Icons: **Phosphor** as inline SVG (`@phosphor-icons/core` or `phosphor-astro`); never Lucide.
 - Fonts: self-hosted with Fontsource, never a Google Fonts request (faster, no flash).
-- Motion: Framer Motion for reveals; GSAP + ScrollTrigger for scroll scenes; three.js only if the story needs 3D.
-- Host: Cloudflare Workers static assets (`wrangler.jsonc` with assets from `out/`). Skip OpenNext for a static export.
+- Motion: CSS (scroll-driven animation, `IntersectionObserver` reveals, view transitions) first; GSAP + ScrollTrigger in an island for scroll scenes; Framer Motion only inside an existing React island; three.js only if the story needs 3D. Always honour reduced motion.
+- Host: Cloudflare Workers static assets (`wrangler.jsonc` with `assets.directory` set to `./dist`). No server adapter unless a scope decision says the site needs server features; forms go to the contact adapter, not an Astro endpoint.
 - **Preview only.** Local server or a protected preview URL. No production deploy, no DNS, no publish, until Hadi says yes for that exact version.
 - Plain HTML only when the client asked for it or the site is one page.
 
@@ -44,6 +50,7 @@ Statuses: not started, in progress, waiting for Hadi, done. Write a `pending` li
 | `content/<slug>.json` per page | Phase 4 (website-pass) | design-mocks, build |
 | `BRAND-KIT.md`, `DESIGN.md` | Phase 5 | build, scoring |
 | `private/score-N.md` | Phase 7 | handoff |
+| `RHYTHM.md`, `private/REQUIRED-SECTIONS.md`, `private/rhythm-strip.png`, `private/CUT-LOG.md` | Phases 4 and 5 (`references/cohesion.md`) | build, scoring |
 These are working files. Hadi never reviews them; he only approves pictures.
 
 ## Contact adapter contract (`lib/contact`)
@@ -67,8 +74,11 @@ Home, one page per service, About, Contact, a legal page (privacy), 404, thank-y
 | Base template (fast lane) | 2 research 15m; 3 to 4 fill and validate 15m; 5-fast 15m (tokens, photos, populated Home screenshot); 6 build and 7-fast 15m; 8 finish 15m | 75m, target 60m |
 Log real time per phase in `WORKFLOW.md`. Waiting for Hadi approvals is tracked separately.
 
+## Preview checks on every push
+`node scripts/preview-check.mjs --urls <routes>`: cohesion checks (rhythm, raw hex, fluff budget) plus audit Floor checks (overflow at 320/390/820/1440, console errors, focus order, reduced motion) and state and section screenshots. The `push-everything` module runs it first and stops the push on failure.
+
 ## Phase 6 layer exit checks (each layer must pass before the next)
-- Structure: `npm run build` makes `out/`, every route returns 200, no overflow at 1440 and 390, all content slots validated.
+- Structure: `npm run build` makes the output folder declared in `AGENTS.md` (`dist/` for Astro), every route returns 200, no overflow at 1440 and 390, all content slots validated.
 - Motion: reveals fire, nothing stuck at opacity 0, reduced motion shows all content.
 - Interaction: mobile menu, accordions, form, `lib/contact` adapter and visible focus states work.
 - Polish and performance: tokens match `DESIGN.md`, real assets wired, hero media preloaded, Lighthouse mobile 90 or more.
@@ -87,7 +97,7 @@ Ranking and revenue are post-launch outcomes; the preview must be ready for them
 | Hallmark linter | `node ~/.claude/skills/hallmark/scripts/sloplint.mjs --help` (install: `npx skills add nutlope/hallmark -g`; browser checks also need `npm i -g puppeteer-core`) | Use Taste's gate |
 | Lighthouse | `npx lighthouse --version` | Install on first use |
 | ffmpeg | `ffmpeg -version` | Needed only for video frames |
-| Council seat (Codex) | `ask.py --check` | Ask Hadi once for a fallback (HTML mocks by hand); record it |
+| Council seats (Codex, Gemini) | `ask.py --check` for each | Record `Council seats: <seat ok or missing, ...>` in `WORKFLOW.md`. Missing Codex: ask Hadi once for a fallback (HTML mocks by hand). Missing Gemini: Codex or Claude fills the seat; never promise a hand-off to a seat that is down |
 | `gh` | `gh auth status` | Push is manual; tell Hadi |
 Record the chosen checker once in `WORKFLOW.md`. Never run both.
 

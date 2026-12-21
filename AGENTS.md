@@ -6,5 +6,7 @@ Hadi's one workflow for premium websites, build only (no contract, onboarding, u
 | skills/smart-website/modules/ | Detailed sub-processes (MODULE.md each) moved from Hayde-Skills |
 | skills/smart-website/references/course-design-rules.md | Design rules from the course |
 | skills/smart-website/references/premium-standards.md, prompts.md | Standards and prompts |
+| skills/smart-website/references/cohesion.md, reviews-pattern.md | Cohesion rules (rhythm, surfaces, one card, states, fluff) and the reviews pattern |
 | skills/smart-website/references/content-json-prompt.md | The content JSON prompt (benefits first, slots, no styling) |
 Business-side skills (contract, onboarding, offboarding, review rounds) stay in the Hayde-Skills repo.
+Default stack: Astro static on Cloudflare (since 2026-12-21). Phase 0 checks the real repo stack against the Stack line in AGENTS.md.

@@ -30,6 +30,16 @@ Why this exists: a builder that grades its own work drifts to 8 out of 10 on any
 | Conversion clarity | First screen says what, where and for whom. The call to action is visible on every screen. Trust proof sits near it. The contact route really works. |
 | Mobile | Every section re-composed for 390 wide, not just stacked. Tap targets 44 by 44 or more. No horizontal scroll. |
 
+## Cohesion scores (each 0 to 10, ship threshold 8, screenshot evidence each)
+| Dimension | What an 8 needs |
+| --- | --- |
+| Colour rhythm | Surfaces follow `RHYTHM.md`; no two dark sections touch; bands sit only between light or light and dark; no raw hex in section CSS; the page starts and ends dark or image. |
+| Spacing | One container, one 12-column grid, four spacing steps; heading-to-content gaps equal across sections; hero items and images share columns. |
+| Type | One scale, same heading and body treatment in every section, no one-off sizes. |
+| Card consistency | One card component everywhere; same image ratio, icon slot and action; stagger only by the shared offset token. |
+| State coverage | Hover, focus, open and active are designed and screenshotted for accordion (including the last item), cards, buttons and every form step. |
+Write them in `private/score-N.md` exactly as `Cohesion <dimension> | <score> | <evidence path>` for `colour rhythm`, `spacing`, `type`, `card consistency`, `state coverage`. `gate.mjs` reads these lines and refuses phase 7 below 8. Details: `references/cohesion.md`.
+
 ## Pass conditions that are not averages
 - **Distinction on Home must be 8 or more.** The reviewer must name the specific proof, image, service detail or composition that makes the site recognisable as this business, and the section where it appears. If it cannot, Distinction is 6 or lower.
 - **Deliberate variation:** reward changes of pacing, scale and emphasis between sections inside one design system. Penalise the same padding, same reveal and same card in every section.
@@ -51,7 +61,7 @@ Why this exists: a builder that grades its own work drifts to 8 out of 10 on any
 - **Round 1 (baseline):** run `scripts/audit-page.mjs` and the score. Fix the three biggest gaps only.
 - **Round 2 and 3:** fix again, re-measure only affected sections and widths, confirm no regression.
 - **Rounds 4 and 5:** only while a named gap is measurably improving. Otherwise stop.
-- **Exit:** all Floor checks pass, average 8 or more, no dimension under 7, no material gap, blind check done.
+- **Exit:** all Floor checks pass, average 8 or more, no dimension under 7, every Cohesion score 8 or more, no material gap, blind check done.
 - **If it still fails after the cap:** stop. Structural problem: go back to the mock. Implementation problem (forms, accessibility, speed): go to the relevant build step. Show Hadi the side-by-side crops and the one blocker. Do not burn more rounds.
 - **Teach Hadi:** after each round show him the section crops (`sbs.mjs`) with three plain lines: what was off, what changed, why it looks better. He judges the look; he is never asked to read the numbers.
 
@@ -60,5 +70,10 @@ Why this exists: a builder that grades its own work drifts to 8 out of 10 on any
 Round N, date, build version
 Dimension | score | evidence (path or value) | gap
 Floor checks | pass or fail | evidence
+Cohesion colour rhythm | 8 | private/audit-N/sections/...
+Cohesion spacing | 8 | ...
+Cohesion type | 8 | ...
+Cohesion card consistency | 8 | ...
+Cohesion state coverage | 8 | private/audit-N/states/...
 Top 3 gaps and the fix chosen
 ```

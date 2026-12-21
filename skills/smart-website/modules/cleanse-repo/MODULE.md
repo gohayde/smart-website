@@ -16,7 +16,7 @@ Clean up a messy project directory: remove junk, keep real work, never destroy s
 Walk the project root (and one or two levels into subprojects) and classify everything into four buckets:
 
 **A. Regenerable build/dependency artifacts — safe to hard-delete directly**
-`node_modules/`, `.next/`, `dist/`, `build/`, `.cache/`, `*.tsbuildinfo`, `.turbo/`, `__pycache__/`, `.venv/` (only if a lockfile/requirements.txt proves it's regenerable), `*.pyc`.
+`node_modules/`, `.next/`, `.astro/`, `dist/`, `build/`, `.cache/`, `*.tsbuildinfo`, `.turbo/`, `__pycache__/`, `.venv/` (only if a lockfile/requirements.txt proves it's regenerable), `*.pyc`.
 
 **B. Tool/editor scratch output — safe to hard-delete directly**
 `.playwright-mcp/console-*.log`, `.playwright-mcp/page-*.yml` (timestamped debug artifacts), `*.bak` files, `.DS_Store`, `Thumbs.db`, editor swap files (`*.swp`, `*~`).
