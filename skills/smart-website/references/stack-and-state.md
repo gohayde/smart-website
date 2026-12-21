@@ -67,12 +67,8 @@ One module, three adapters, same interface, so pages never change when the backe
 ## Pages in scope (every project)
 Home, one page per service, About, Contact, a legal page (privacy), 404, thank-you state. Mock one page per distinct layout (Home, service, About, Contact), not only Home. Build and score every page, at least at 1440 and 390.
 
-## Time budget (active agent time, not waiting for Hadi; stop and tell him what is slow instead of looping)
-| Lane | Phases | Budget |
-| --- | --- | --- |
-| Reference or from scratch | 2 to 4 together 1h; 5 1h; 6 3h; 7 1.5h; 8 1h | about 7.5h |
-| Base template (fast lane) | 2 research 15m; 3 to 4 fill and validate 15m; 5-fast 15m (tokens, photos, populated Home screenshot); 6 build and 7-fast 15m; 8 finish 15m | 75m, target 60m |
-Log real time per phase in `WORKFLOW.md`. Waiting for Hadi approvals is tracked separately.
+## No time targets
+Quality first. There is no time budget or speed lane. Log real active time per phase in `WORKFLOW.md` only for information. Never skip a check or a gate to save time.
 
 ## Preview checks on every push
 `node scripts/preview-check.mjs --urls <routes>`: cohesion checks (rhythm, raw hex, fluff budget) plus audit Floor checks (overflow at 320/390/820/1440, console errors, focus order, reduced motion) and state and section screenshots. The `push-everything` module runs it first and stops the push on failure.

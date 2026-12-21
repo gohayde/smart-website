@@ -1,6 +1,6 @@
-# Base templates with content slots (the fast lane, target 60 to 75 minutes)
+# Base templates with content slots (page and section layout templates)
 
-Why: fast sites that still look premium do not invent layouts each time. They fill a proven base. This is Hadi GHL "Custom Values" idea in code: named slots, a content JSON that fills them, and a layout the AI never changes. The premium feel comes from fonts, radius, colour and spacing chosen once, not from improvised sections. Slop comes from the model improvising layout.
+Why: quality comes from proven layouts, not improvised ones, so a site does not invent layouts each time. They fill a proven base. This is Hadi GHL "Custom Values" idea in code: named slots, a content JSON that fills them, and a layout the AI never changes. The premium feel comes from fonts, radius, colour and spacing chosen once, not from improvised sections. Slop comes from the model improvising layout.
 
 ## Folder contract (one per base, under `templates/`)
 ```
@@ -22,9 +22,9 @@ A template is a copy of a qualified site's reusable parts: `src/components/secti
 | 2 | Phase 2 research for this business (facts, competitors, photos). Reuse the base trade research, never its facts. | `docs/onboarding.json`, `PRODUCT.md` seeded from facts and the main action | none |
 | 3 | Phase 3 B and D only (backend, missing facts), plus feature questions batched in one popup. | `SCOPE.md` | none |
 | 4 | Fill content against `slots.schema.json` (website-pass slot-fill mode with the prompt in `references/content-json-prompt.md`), then run `node scripts/validate-slots.mjs --schema templates/<base>/slots.schema.json` (the phase 4 gate runs it for you and finds a base in the project or in the skill's own `templates/`). | `content/*.json`, validator passes | none |
-| 5-fast | Pick a token preset and one signature variant that fits the business real material; drop verified photos and logo by slot; build the preview; render the populated Home and one service page at 1440 and 390. | populated screenshots | **Hadi approves the populated screenshots** |
+| 5 (base) | Pick a token preset and one signature variant that fits the business real material; drop verified photos and logo by slot; build the preview; render the populated Home and one service page at 1440 and 390. | populated screenshots | **Hadi approves the populated screenshots** |
 | 6 | Build is the fill; run the layer exit checks. | preview | none |
-| 7-fast | Audit script on every route plus the rubric on Home, one service page, Contact. Usually 1 to 2 rounds. | score file | exit rules |
+| 7 (base) | Audit script on every route plus the rubric on Home, one service page, Contact. Usually 1 to 2 rounds. | score file | exit rules |
 | 8 to 9 | Standard finish and handoff. | handoff | Hadi final look |
 Escalate to the standard lane if a page, media or slot need falls outside the base, and say so.
 

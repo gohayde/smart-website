@@ -1,6 +1,6 @@
 # Content JSON prompt (phase 4, and base lane step 4)
 
-Source: the "1-hour website" video prompt from Hadi's community (https://youtu.be/jUILJhUs3uw), adapted to our rules. The idea is Hadi's GHL "Custom Values" idea: the page is a layout of named slots, and one JSON file fills them. No styling lives in the JSON.
+Source: a community video prompt ("1-hour website" series; we ignore its speed goal) (https://youtu.be/jUILJhUs3uw), adapted to our rules. The idea is Hadi's GHL "Custom Values" idea: the page is a layout of named slots, and one JSON file fills them. No styling lives in the JSON.
 
 When to use: after `brief.md`, `COMPETITORS.md` and the style sheet exist (phases 2 and 3), and before the section map is written. Run it once per page in `SITEMAP.json` (Home, one page per service, About, Contact), plus once for `content/site.json`. Hadi never reads the JSON. He only approves the visual later.
 
