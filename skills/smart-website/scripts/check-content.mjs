@@ -18,13 +18,15 @@ export const ROWS = [
   ['what', 'for-whom', /\b(who (it'?s|is it) for|suitable for|ideal for|if you (have|suffer|are)|patients? (like|who))\b/i], ['what', 'duration', /\b\d+\s*(min(ute)?s?|hours?)\b/i],
   ['what', 'cost', /\b(aed|usd|dhs?|\$|€|£)\s*\d|\d+\s*(aed|dhs?)\b|\b(fees?|price|pricing|cost)\b/i], ['what', 'bring', /\b(what to bring|bring (your|any|a)|please bring|wear)\b/i],
   ['proof', 'reviews', /\b(reviews?|testimonials?|patients say|what (people|clients|patients) say)\b/i], ['proof', 'rating', /\b\d(\.\d)?\s*(\/\s*5|stars?)\b|\brated\b/i], ['proof', 'associations', /\b(member of|association|society|board|accredited|affiliat\w+|registered with)\b/i],
-  ['reach', 'book', /\bbook\b/i], ['reach', 'phone', /\+?\d[\d\s().-]{7,}\d/], ['reach', 'whatsapp', /whatsapp|wa\.me/i], ['reach', 'hours', /\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*\b[^.\n]{0,30}\d|\bopening hours\b|\bhours\b/i],
+  ['reach', 'cta', ctaRe()], ['reach', 'phone', /\+?\d[\d\s().-]{7,}\d/], ['reach', 'whatsapp', /whatsapp|wa\.me/i], ['reach', 'hours', /\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*\b[^.\n]{0,30}\d|\bopening hours\b|\bhours\b/i],
   ['reach', 'response-time', /\b(reply|respond|response|get back to you|within \d+)\b/i], ['reach', 'parking-arrival', /\b(parking|park\b|how to (get|find|arrive)|entrance|reception|lift|floor|valet|metro)\b/i],
-  ['where', 'address', /\b(street|st\.|road|rd\.|tower|building|floor|suite|plaza|avenue|boulevard|district)\b/i], ['where', 'map', /google\.com\/maps|maps\.app|goo\.gl\/maps|<iframe|\bmap\b/i], ['where', 'directions', /\bdirections?\b|get directions/i],
+  ['where', 'address', /\b(street|st\.|road|rd\.|tower|building|floor|suite|plaza|avenue|boulevard|district)\b/i], ['where', 'map', /google\.com\/maps|maps\.app|goo\.gl\/maps|<iframe/i], ['where', 'directions', /\bdirections?\b|get directions/i],
   ['where', 'landmarks', /\b(near|next to|opposite|behind|close to|minutes from|metro|mall|landmark)\b/i], ['where', 'area-served', /\b(serving|we serve|areas? (we )?serve\w*|dubai|abu dhabi|sharjah|across|neighbou?rhoods?)\b/i],
   ['questions', 'faq', /\b(faq|frequently asked|common questions|questions)\b/i], ['questions', 'payment', /\b(payment|we accept|pay (by|with|in)|visa|mastercard|cash|apple pay|card)\b/i], ['questions', 'insurance', /\binsurance\b/i], ['questions', 'first-visit-steps', /\b(first (visit|appointment|session)|step 1|step one|what happens)\b/i],
   ['legal', 'privacy', /\bprivacy\b/i], ['legal', 'terms', /\bterms\b/i], ['legal', 'regulator', /\b(dha|doh|haad|mohap|gmc|ahpra|board|regulat\w+|licen[sc]e (no|number)|disclaimer|permit)\b/i],
 ];
+// The main CTA label comes from the project (Sticky CTA: <label> in private/REQUIRED-SECTIONS.md), never a built-in word.
+function ctaRe() { try { const m = readFileSync('private/REQUIRED-SECTIONS.md', 'utf8').match(/sticky\s*cta\s*:\s*(.+)/i); if (m && m[1].trim()) return new RegExp(m[1].trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'); } catch {} return /(?!)/; }
 const ORDER = { what: 0, trust: 1, cost: 2, book: 3 };
 const src = arg('--src', existsSync('dist') ? 'dist' : 'content'); const out = arg('--out', 'private/content-check.json');
 const texts = [...sourceTexts('content'), ...(src === 'dist' ? sourceTexts('dist') : [])]; const corpus = texts.map(t => t.text).join('\n');

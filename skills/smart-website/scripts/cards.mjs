@@ -29,11 +29,12 @@ if (cmd === 'record') {
   const runner = flag('--runner'); const tools = jr('private/tools.json'); const c = jr('private/cards/gemini-fallback.json');
   if (!['codex', 'claude'].includes(runner)) die('--runner must be codex or claude');
   if (!tools) die('run check-tools.mjs first (phase 0)');
-  if (!c || !c.answer || /^no/i.test(c.answer)) die('record the card first: cards.mjs record --id gemini-fallback ... --answer yes. Hadi is asked ONCE, in :setup');
+  if (!c || !c.answer || /^wait/i.test(c.answer)) die('record the card first: cards.mjs record --id gemini-fallback ... with the button Hadi picked. "Wait" keeps :setup open. Hadi is asked ONCE, in :setup');
   const g = tools.seats && tools.seats.gemini; if (g && (g.status === 'ok' || (!g.status && g.ok))) die('Gemini is ok, no fallback is needed');
   const cx = tools.seats && tools.seats.codex && tools.seats.codex.ok;
-  if (runner === 'claude' && cx) die('the chain is Gemini, then Codex, then Claude. Codex is ok here, so the fallback is codex');
+  if (runner === 'claude' && cx && !/claude/i.test(c.answer)) die('the chain is Gemini, then Codex, then Claude. Codex is ok here, so the fallback is codex unless Hadi picked Claude on the card');
   if (runner === 'codex' && !cx) die('Codex is not ok on this PC, so the fallback is claude');
+  if (runner === 'codex' && /claude/i.test(c.answer)) die('Hadi picked Claude on the card; record --runner claude');
   wj('private/fallback.json', { runner, gemini: (g && g.status) || 'missing', reason: g && g.reason, card: 'gemini-fallback', quote: flag('--quote') || c.quote, at: new Date().toISOString() });
   console.log('fallback recorded: ' + runner + ' runs the Impeccable commands');
 } else if (cmd === 'decision') {

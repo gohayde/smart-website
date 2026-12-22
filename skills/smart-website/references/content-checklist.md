@@ -9,7 +9,7 @@ For a local service business the page set must answer, in a sensible order and f
 | Who | name, credentials, years, story, photo, what makes this person different (the client's words) |
 | What | every service or condition, what a visit involves, who it is for, how long, what it costs, what to bring |
 | Proof | real reviews with consent status, rating only if real (read from the source, never rounded up), associations |
-| How to reach and book | Book now, phone, WhatsApp, hours, response time if the client gave it, parking and how to arrive |
+| How to reach and book | the main CTA (the client's label), phone, WhatsApp, hours, response time if the client gave it, parking and how to arrive |
 | Where | address, map, the Directions button opening the map app, nearby landmarks, area served |
 | Questions | FAQ from the client's own answers, payment, insurance, first-visit steps |
 | Trust and legal | privacy, terms if needed, regulator rules (`references/regulated-trades.md`) |

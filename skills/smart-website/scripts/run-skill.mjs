@@ -47,7 +47,7 @@ if (execCmd) {
 } else {
   if (!existsSync(pend)) { console.error(`REFUSED: no --begin for ${id}. Run: node run-skill.mjs --begin ${skill} ${command} --id ${id}  before the sub-skill, never after.`); process.exit(1); }
   const p = JSON.parse(readFileSync(pend, 'utf8')); started = p.started; var srcChanged = !!p.srcDigest && p.srcDigest !== srcDigest();
-  const stale = writes.filter(f => !existsSync(f) || statSync(f).mtime < new Date(started));
+  const stale = writes.filter(f => !existsSync(f) || statSync(f).mtimeMs + 1500 < Date.parse(started));
   const wanted = flag('--writes') ? (flag('--writes').split(',').map(s => s.trim()).filter(Boolean)) : [];
   if (stale.length || (wanted.length && !writes.length)) { console.error(`REFUSED: ${id} outputs missing or older than the begin stamp (${started}): ${(stale.length ? stale : wanted).join(', ')}. The sub-skill did not write them in this window.`); process.exit(1); }
 }

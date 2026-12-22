@@ -7,8 +7,8 @@
 //   node state.mjs sync     rewrite the STATE block at the top of WORKFLOW.md from the real files, so the docs cannot drift
 // gate.mjs calls stateProblems() on every check, so a mixed or changed skill stops the run before anything is written.
 import { existsSync, readFileSync, writeFileSync, mkdirSync, realpathSync, readdirSync } from 'node:fs';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FILE = 'private/project-state.json';
 const jr = f => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
@@ -31,7 +31,7 @@ import { spawnSync } from 'node:child_process';
 function spawnSyncSafe(c, a) { const r = spawnSync(c, a, { encoding: 'utf8' }); return r.status === 0 ? r.stdout : ''; }
 function facts() {
   const ag = existsSync('AGENTS.md') ? readFileSync('AGENTS.md', 'utf8') : ''; const stk = (ag.match(/^\s*(?:\*\*)?Stack(?:\*\*)?:\s*`?([\w-]+)/im) || [])[1] || 'unknown';
-  const sc = existsSync('SCOPE.md') ? readFileSync('SCOPE.md', 'utf8') : ''; const scope = /Scope:\s*home-first/i.test(sc) ? 'home-first' : (sc ? 'see SCOPE.md' : 'not written yet');
+  const sc = existsSync('SCOPE.md') ? readFileSync('SCOPE.md', 'utf8') : ''; const scope = /Scope:\s*full/i.test(sc) ? 'full' : 'home-first (default)';
   const lane = existsSync('private/lane.txt') ? readFileSync('private/lane.txt', 'utf8').trim() : 'not chosen';
   const log = existsSync('private/phase-log.jsonl') ? readFileSync('private/phase-log.jsonl', 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : [];
   const done = {}; for (const e of log) { if (e.event === 'done') done[e.phase] = e; if (e.event === 'reopen') delete done[e.phase]; }
@@ -46,7 +46,7 @@ function facts() {
   return { stk, scope, lane, done, names, next, nextCmd, held, commit: git(['rev-parse', '--short', 'HEAD']), branch: git(['rev-parse', '--abbrev-ref', 'HEAD']) };
 }
 const cmd = process.argv[2];
-if (import.meta.url === new URL(process.argv[1], 'file://').href || (process.argv[1] || '').endsWith('state.mjs')) {
+if ((process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) || (process.argv[1] || '').endsWith('state.mjs')) {
   if (cmd === 'init') { const b = stateProblems({ init: true }); console.log('pinned skill ' + skillNow().version + ' at ' + skillNow().path); }
   else if (cmd === 'accept') { const st = readState() || {}; const now = skillNow(); st.accepted = [...new Set([...(st.accepted || []), now.version])]; mkdirSync('private', { recursive: true }); writeFileSync(FILE, JSON.stringify(st, null, 2) + '\n'); console.log('accepted skill version ' + now.version + ' (logged in private/project-state.json; add a line to WORKFLOW.md change log)'); }
   else if (cmd === 'show' || cmd === 'sync') {

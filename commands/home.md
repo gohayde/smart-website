@@ -12,7 +12,7 @@ Run every `node scripts/...` line from the project root; the scripts sit in the 
 3. Passes the layer exit checks before the next layer starts.
 
 ## The gate it opens
-`node scripts/gate.mjs done 6` (run `check 6` first). Needs `impeccable-shape-<layout>`, `impeccable-design-home`, `impeccable-extract-home`, `build`, `lint-tokens` (base lane: `build`, `lint-tokens`).
+After the project is scaffolded (and again whenever `package.json` is created), run `node scripts/install-hooks.mjs` so `npm run build` and `git push` stop at the gates; the first run, in `:setup`, had no `package.json` yet. `node scripts/gate.mjs done 6` (run `check 6` first). Needs `impeccable-shape-<layout>`, `impeccable-design-home`, `impeccable-extract-home`, `build`, `lint-tokens` (base lane: `build`, `lint-tokens`).
 
 ## Receipts it needs (moved from the SKILL.md table; the gate line above lists the 0.6.0 ids)
 `R` = `node scripts/run-skill.mjs`. Slash sub-skills use the three-step form (begin, run, finish with `--ran-by`). Scripts use `--exec`.

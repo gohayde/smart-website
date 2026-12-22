@@ -24,7 +24,8 @@ export function probeGemini(bin, timeoutSec = 180) {
   let dir = mkdtempSync(join(tmpdir(), 'sw-gemini-probe-')); let wt = false;
   const g = spawnSync('git', ['worktree', 'add', '--detach', dir], { encoding: 'utf8' }); wt = g.status === 0;
   const prompt = 'Probe, do not ask me anything. Run one cheap design check on this folder (for example list the largest stylesheet) and write your proposed patch as a unified diff, or the single word NOPATCH followed by one line why, to a file named probe.patch in the current folder. Then stop.';
-  const r = spawnSync(bin, [...auto, promptFlag, prompt], { cwd: dir, encoding: 'utf8', timeout: timeoutSec * 1000, shell: WIN });
+  const winPrompt = WIN && /\.(cmd|bat)$/i.test(bin) ? '"' + prompt.replace(/"/g, "'") + '"' : prompt; // a .cmd wrapper runs through cmd.exe, which splits an unquoted prompt at the spaces
+  const r = spawnSync(bin, [...auto, promptFlag, winPrompt], { cwd: dir, encoding: 'utf8', timeout: timeoutSec * 1000, shell: WIN });
   const out = ((r.stdout || '') + (r.stderr || '')).trim(); const pf = join(dir, 'probe.patch');
   const wrote = existsSync(pf) && statSync(pf).size > 0;
   const res = wrote ? { status: 'ok', reason: 'wrote probe.patch unattended', bin } : { status: 'blocked', bin, reason: r.error && r.error.code === 'ETIMEDOUT' ? `did not finish unattended in ${timeoutSec}s` : (out.split('\n').filter(l => /permission|denied|approve|sign.?in|log.?in|auth|expired|quota|not allowed|trust/i.test(l)).pop() || out.split('\n').pop() || `exit ${r.status}, no patch written`).slice(0, 200) };

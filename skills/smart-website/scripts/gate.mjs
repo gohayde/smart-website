@@ -61,7 +61,7 @@ function required(n) {
     case 3: return L === 'base' ? ['impeccable-init-style'] : ['impeccable-init-style', 'impeccable-shape-site', 'impeccable-document-style', 'style-sheet-image'];
     case 4: return L === 'base' ? ['website-pass', 'slots-validated', 'content-check'] : ['sitemap-builder', 'website-pass', 'rhythm', 'content-check'];
     case 5: return L === 'base' ? ['brief-check-mock', 'approval'] : ['mock-images', 'assets', 'brief-check-mock', 'approval'];
-    case 6: return L === 'base' ? ['build', 'lint-tokens'] : [...layoutShapes(), 'impeccable-design-home', 'impeccable-extract-home', 'build', 'lint-tokens'];
+    case 6: return L === 'base' ? ['build', 'lint-tokens'] : [...layoutShapes(), 'impeccable-design-home', ...(homeFirst() ? [] : ['impeccable-design-pages']), 'impeccable-extract-home', 'build', 'lint-tokens'];
     case 7: { const n7 = lastRound() || 1; return [`detect-${n7}`, `audit-page-${n7}`, `critique-${n7}`, `score-${n7}`, `check-rhythm-${n7}`, `check-buttons-${n7}`, `lint-tokens-${n7}`, `check-links-${n7}`, 'impeccable-critique-prepass', 'impeccable-detect-prepass', 'impeccable-audit-prepass', 'brief-check-prepass', ...PASS_ORDER.map(c => `impeccable-${c}-pass`), 'pass-decisions']; }
     case 8: return ['impeccable-polish-finish', 'impeccable-harden-finish', 'impeccable-clarify-finish', 'brief-check-clarify', 'lint-tokens-final', 'check-links-final', 'checker', 'lighthouse', 'contact-test', 'export'];
     case 9: return ['handoff', 'brief-check-handoff', 'brief-coverage', 'content-check-final'];
@@ -142,14 +142,14 @@ function verify(n) {
   else if (n === 4) {
     need('SCOPE.md', 100); need('content/site.json', 20); need('SITEMAP.json', 50); need('SECTION-MAP.json', 50); need('RHYTHM.md', 40);
     const rs = ex('private/REQUIRED-SECTIONS.md') ? readFileSync('private/REQUIRED-SECTIONS.md', 'utf8') : '';
-    if (!/sticky[^\n]*book now|book now[^\n]*sticky/i.test(rs)) bad.push('private/REQUIRED-SECTIONS.md has no "Sticky Book now" line (header on desktop, bottom bar on the phone; always required)');
+    { const m = rs.match(/sticky\s*cta\s*:\s*(.+)/i); if (!m) bad.push('private/REQUIRED-SECTIONS.md has no "Sticky CTA: <label>" line (the site\'s main call to action, always on screen on desktop and phone; the label is the client\'s marketing action, for example "Book now" or "Get a quote")'); else if (/^(whatsapp|call|phone|email|contact|submit|click here|learn more|n\/a|tbd)\b/i.test(m[1].trim())) bad.push(`the Sticky CTA label "${m[1].trim()}" is a channel or a placeholder; write the marketing action ("Book your visit", "Get your free quote")`); }
     if (!/directions/i.test(rs)) bad.push('private/REQUIRED-SECTIONS.md has no "Directions" line (the circular map-pin button, or "Directions: n/a - no physical address")');
     if (!/Signed off:\s*yes/i.test(rs)) bad.push('private/REQUIRED-SECTIONS.md is missing or has no "Signed off: yes" line');
     if (ex('RHYTHM.md') && ex('SECTION-MAP.json')) bad.push(...cohesion('rhythm'), ...cohesion('fluff'));
     const sm = json('SITEMAP.json'), sec = json('SECTION-MAP.json');
     if (!sm || !Array.isArray(sm.pages) || !sm.pages.length) bad.push('SITEMAP.json has no pages[]');
     else if (!sec || typeof sec.routes !== 'object') bad.push('SECTION-MAP.json needs { "routes": { "<slug>": [ { "section_id", "component", "variant", "source": "reference|base|new", "mobile" } ] } }');
-    else for (const pg of (/Scope:\s*home-first/i.test(ex('SCOPE.md') ? readFileSync('SCOPE.md', 'utf8') : '') ? sm.pages.filter(p => !p.slug || /^\/?(home)?\/?$/.test(p.slug)) : sm.pages)) {
+    else for (const pg of (homeFirst() ? sm.pages.filter(p => !p.slug || /^\/?(home)?\/?$/.test(p.slug)) : sm.pages)) {
       const slug = (pg.slug || 'home').replace(/^\/|\/$/g, '') || 'home';
       const cf = `content/${slug}.json`; if (!ex(cf) && !(slug === 'home' && ex('content/home.json'))) bad.push(`no content file for page "${slug}" (${cf})`);
       const rows = sec.routes[slug] || sec.routes[pg.slug]; if (!rows || !rows.length) { bad.push(`SECTION-MAP.json has no sections for page "${slug}"`); continue; }
@@ -200,7 +200,7 @@ function verify(n) {
     for (const k of ['Accepted findings', 'Assumptions', 'Open client items', 'Skipped or backfilled']) if (!new RegExp(k, 'i').test(ho)) bad.push(`HANDOFF.md has no "${k}" section`);
     const sk = ((ex('WORKFLOW.md') ? readFileSync('WORKFLOW.md', 'utf8') : '').match(/##\s*What we skipped and why\s*\n([\s\S]*?)(\n##\s|$)/i) || [])[1];
     if (sk === undefined) bad.push('WORKFLOW.md has no "## What we skipped and why" section'); else if (sk.replace(/none|n\/a|-|\s/gi, '')) bad.push('WORKFLOW.md "What we skipped and why" is not empty; do the work or tell Hadi before handoff');
-    { const hm = ex('docs/HANDOFF-MESSAGE.md') ? readFileSync('docs/HANDOFF-MESSAGE.md', 'utf8') : ''; if (!hm.trim()) bad.push('docs/HANDOFF-MESSAGE.md is missing (ONE short message to read aloud to the client, not a report)'); else { if (hm.split(/\s+/).filter(Boolean).length > 140) bad.push('docs/HANDOFF-MESSAGE.md is over 140 words; it is read aloud, not read'); for (const x of replyProblems(hm)) bad.push('docs/HANDOFF-MESSAGE.md: ' + x); } }
+    { const hm = ex('docs/HANDOFF-MESSAGE.md') ? readFileSync('docs/HANDOFF-MESSAGE.md', 'utf8') : ''; if (!hm.trim()) bad.push('docs/HANDOFF-MESSAGE.md is missing (ONE short message to read aloud to the client, not a report)'); else { if (hm.split(/\s+/).filter(Boolean).length > 140) bad.push('docs/HANDOFF-MESSAGE.md is over 140 words; it is read aloud, not read'); if (/^\s*(\d+[.)]|[-*])\s.*\?\s*$/m.test(hm) || /\|.*\|/.test(hm)) bad.push('docs/HANDOFF-MESSAGE.md must be one short paragraph to read aloud: no list of questions and no table'); } }
     { const bf0 = json('private/brief-form.json'); const hl = ho.toLowerCase(); for (const a of (bf0 && bf0.assumed) || []) if (!hl.includes(a.toLowerCase().slice(0, 25))) bad.push(`HANDOFF.md does not list the ASSUMED fact "${a.slice(0, 50)}"`); }
     { const held = (wfText().match(/##\s*Held\s*\n([\s\S]*?)(\n##\s|$)/i) || [])[1] || ''; const open = held.split('\n').filter(l => /^\s*[-*]\s+\S/.test(l) && !/\[(done|dropped)\]/i.test(l)); if (open.length) bad.push(`WORKFLOW.md "## Held" still lists ${open.length} command(s) not done or dropped: ${open[0].trim().slice(0, 60)}`); }
     const bf = Object.values(doneMap()).filter(e => e.backfill && !e.predates).map(e => e.phase); if (bf.length) bad.push(`phases ${bf.join(', ')} were BACKFILLED, NOT VERIFIED; a project with a backfilled gate cannot reach phase 9. Re-do them with receipts (reopen the phase)`);
@@ -291,9 +291,9 @@ if (cmd === 'status') {
   if (bad.length) { console.log('PAGES NOT OPEN\n- ' + bad.join('\n- ')); process.exit(1); }
   const sc = ex('SCOPE.md') ? readFileSync('SCOPE.md', 'utf8') : ''; writeFileSync('SCOPE.md', (/Scope:\s*home-first/i.test(sc) ? sc.replace(/Scope:\s*home-first/i, 'Scope: full') : sc.replace(/\n?$/, '\n') + 'Scope: full\n'));
   mkdirSync('private', { recursive: true });
-  for (const i of [4, 5, 6, 7, 8, 9]) appendFileSync(LOG, JSON.stringify({ event: 'reopen', phase: i, at: new Date().toISOString(), note: 'pages-open' }) + '\n');
+  for (const i of [4, 6, 7, 8, 9]) appendFileSync(LOG, JSON.stringify({ event: 'reopen', phase: i, at: new Date().toISOString(), note: 'pages-open' }) + '\n');
   appendFileSync(LOG, JSON.stringify({ event: 'pages-open', at: new Date().toISOString(), commit: commit(), approvedQuote: q, feedback: flag('--feedback') }) + '\n');
-  if (ex('WORKFLOW.md')) appendFileSync('WORKFLOW.md', `\n- ${new Date().toISOString().slice(0, 10)} pages open (Scope: full); Hadi: "${q}"; client feedback: ${flag('--feedback')}; gates 4 to 9 reopened for the new pages only (Home receipts stay valid)`);
+  if (ex('WORKFLOW.md')) appendFileSync('WORKFLOW.md', `\n- ${new Date().toISOString().slice(0, 10)} pages open (Scope: full); Hadi: "${q}"; client feedback: ${flag('--feedback')}; gates 4 and 6 to 9 reopened for the new pages only (Home's mock approval, gate 5, stays valid; the other pages are built from the same design) (Home receipts stay valid)`);
   console.log('pages open: Scope: full. Build the other pages from the same design, structure, tokens and components (no redesign per page).');
 } else if (cmd === 'reopen') {
   mkdirSync('private', { recursive: true });

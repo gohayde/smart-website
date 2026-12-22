@@ -60,14 +60,15 @@ export const REGISTRY = [
   [/^impeccable-/, { skill: 'impeccable', mode: 'handoff', extra: impeccableProblem }],
   [/^detect-\d+$/, { skill: 'impeccable', mode: 'handoff', extra: ranByProblem }],
   [/^brief-form$|^brief-check-(mock|prepass|clarify|handoff)$/, script('check-brief.mjs')],
+  [/^brief-coverage$/, { ...script('check-brief.mjs'), extra: r => /--coverage\b/.test(r.execCommand || '') ? '' : `receipt "${r.id}" must run check-brief.mjs --coverage` }],
   [/^content-check(-final)?$/, script('check-content.mjs')],
   [/^check-links-(\d+|final)$/, script('check-links.mjs')],
-  [/^pass-decisions$/, script('cards.mjs')],
+  [/^pass-decisions$/, { ...script('cards.mjs'), extra: r => /\bcheck-pass\b/.test(r.execCommand || '') ? '' : `receipt "${r.id}" must run cards.mjs check-pass` }],
   [/^build$/, { skill: 'smart-website', mode: 'exec', exec: /^\s*(npm run build|pnpm build|yarn build|npx astro build|astro build|node\s+[^\s;&|#`<>$]*build[^\s;&|#`<>$]*)(\s|$)/, noMeta: true }],
   [/^lint-tokens(-\d+|-final)?$/, script('lint-tokens.mjs')],
   [/^audit-page-\d+$/, script('audit-page.mjs')],
   [/^check-rhythm-\d+$/, script('check-rhythm.mjs')],
-  [/^check-buttons-\d+$/, script('check-buttons.mjs')],
+  [/^check-buttons-\d+$/, { ...script('check-buttons.mjs'), extra: r => /--no-sticky|--no-cta/.test(r.execCommand || '') ? `receipt "${r.id}": the always-on CTA check cannot be switched off` : '' }],
   [/^lighthouse$/, { skill: 'smart-website', mode: 'exec', exec: /^\s*(npx\s+(--no-install\s+)?)?lighthouse\b/i, noMeta: true }],
 ];
 const ok = (spec, v) => spec instanceof RegExp ? spec.test(v || '') : typeof spec === 'string' ? spec === v : true;

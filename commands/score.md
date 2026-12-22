@@ -26,7 +26,7 @@ Run every `node scripts/...` line from the project root; the scripts sit in the 
 | --- | --- | --- |
 | Measure | `node scripts/audit-page.mjs` (receipt `audit-page-N`) | Claude |
 | Detect, critique, audit | `/impeccable detect`, `critique`, `audit` (receipts `detect-N`, `critique-N`; once before the pass `impeccable-detect-prepass`, `-critique-prepass`, `-audit-prepass`) | Gemini; the agent reads the output, Hadi does not |
-| Checks | `check-rhythm.mjs`, `check-buttons.mjs` (Book now sticky at 1440 and 390), `lint-tokens.mjs`, `check-links.mjs`, `check-brief.mjs --src dist --stage prepass` | Claude |
+| Checks | `check-rhythm.mjs`, `check-buttons.mjs` (the CTA on screen at 1440 and 390 at every scroll stop), `lint-tokens.mjs`, `check-links.mjs`, `check-brief.mjs --src dist --stage prepass` | Claude |
 `layout`, `typeset` and `colorize` do NOT run here any more; they run once, in `/smart-website:pass`.
 
 ## Questions

@@ -33,7 +33,7 @@ Why this exists: a builder that grades its own work drifts to 8 out of 10 on any
 ## Cohesion scores (each 0 to 10, ship threshold 8, screenshot evidence each)
 | Dimension | What an 8 needs |
 | --- | --- |
-| Colour rhythm | Surfaces follow `RHYTHM.md`; no two dark sections touch; bands sit only between light or light and dark; no raw hex in section CSS; the page starts and ends dark or image. |
+| Colour rhythm | Surfaces follow `RHYTHM.md`; no two dark sections touch; bands sit only between light or light and dark; no raw hex in section CSS; if `RHYTHM.md` declares `Rhythm edges:` the page starts and ends as declared; otherwise the edges are free. |
 | Spacing | One container, one 12-column grid, four spacing steps; heading-to-content gaps equal across sections; hero items and images share columns. |
 | Type | One scale, same heading and body treatment in every section, no one-off sizes. |
 | Card consistency | One card component everywhere; same image ratio, icon slot and action; stagger only by the shared offset token. |

@@ -50,5 +50,5 @@ Run `node scripts/gate.mjs check 4` first. No sitemap, no content and no section
 ## 0.6.0 additions (these win over the moved text)
 - Home first is the default: the gate covers Home only until `gate.mjs pages-open`. Every other page is listed in `private/later.md` and is not linked from Home.
 - `SECTION-MAP.json` rows also carry `visitor_question` (`what`, `trust`, `cost`, `book` or `other`); the order follows the visitor's questions, one idea per section, no section repeating another.
-- `REQUIRED-SECTIONS.md` must contain the lines `Sticky Book now` (header on desktop, bottom bar on the phone; always required) and `Directions` (circular map-pin button for a business with a physical address, otherwise `Directions: n/a - <reason>`).
+- `REQUIRED-SECTIONS.md` must contain the line `Sticky CTA: <label>` (the client's marketing action, for example "Book now" or "Get a quote"; floats on screen at all times on desktop and phone, including the top of the page; always required) and `Directions` (circular map-pin button for a business with a physical address, otherwise `Directions: n/a - <reason>`).
 - `content/*.json` text is claim-checked later (`/smart-website:mock` runs `check-brief.mjs` before Hadi sees the mock).
