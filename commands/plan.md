@@ -12,7 +12,7 @@ Run every `node scripts/...` line from the project root; the scripts sit in the 
 3. Every missing row becomes ONE card; nothing is invented to fill it.
 
 ## The gate it opens
-`node scripts/gate.mjs done 4`. Needs `sitemap-builder`, `website-pass`, `rhythm`, `content-check` (base lane: `website-pass`, `slots-validated`, `content-check`) and a signed-off REQUIRED-SECTIONS.md that lists the sticky Book now and the Directions pin.
+`node scripts/gate.mjs done 4`. Needs `sitemap-builder`, `website-pass`, `rhythm`, `content-check` (base lane: `website-pass`, `slots-validated`, `content-check`) and a signed-off REQUIRED-SECTIONS.md that lists the sticky CTA (the project's own label) and the Directions pin.
 
 ## How the receipts are made
 `R` = `node scripts/run-skill.mjs`. Slash sub-skills use the three-step form (begin, run, finish with `--ran-by`). Scripts use `--exec`.

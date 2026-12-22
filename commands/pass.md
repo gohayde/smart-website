@@ -32,5 +32,5 @@ Every question is ONE button card (2 to 4 options, my pick first and marked (Rec
 
 ## The nine steps (propose-only)
 For each command, in this order, run `node scripts/run-impeccable.mjs --cmd <name> --stage pass`. It writes `private/pass/<name>.patch`, `<name>-before.png`, `<name>-after.png` (1440) and the same at 390 (`-before-390.png`, `-after-390.png`), and `private/pass/<name>.json` (`visible`, `touchesContent`, `buildOk`, the files proposed), then makes the receipt. A patch that does not build is marked visible and gets a card showing the error. Because the work happens in a copy, a pass cannot change `src/`, `public/`, `content/`, config or dependencies of the project; `run-skill.mjs` still compares the digest as a second check.
-1. typeset 2. layout 3. colorize 4. animate 5. delight 6. distill 7. adapt (phone) 8. optimize (speed; picture only if a visible change) 9. polish.
+1. typeset 2. layout 3. colorize 4. animate 5. delight 6. distill 7. adapt (phone) 8. optimize (speed) 9. polish.
 Rules: Home only; inner pages never get their own redesign; copy commands (`delight`) may reword but may not add a claim, so run `check-brief.mjs` again after applying any copy change.

@@ -16,7 +16,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { registryProblem } from './registry.mjs';
-import { digestDir, buildDirName, gitHead } from './export-lib.mjs';
+import { digestDir, buildDirName, gitHead, sameShip } from './export-lib.mjs';
 import { stateProblems, readState } from './state.mjs';
 import { PASS_ORDER } from './registry.mjs';
 import { replyProblems } from './check-reply.mjs';
@@ -191,7 +191,7 @@ function verify(n) {
       for (const d of ['colour rhythm', 'spacing', 'type', 'card consistency', 'state coverage']) { const m = txt.match(new RegExp('Cohesion[ :|-]+' + d + '\\s*\\|\\s*(\\d+(?:\\.\\d+)?)', 'i')); if (!m) bad.push(`score file has no "Cohesion ${d} | <score> | evidence" line`); else if (Number(m[1]) < 8) bad.push(`Cohesion ${d} is ${m[1]}; ship threshold is 8`); }
     }
     { const rn = Math.max(0, ...sc.map(f => Number(f.match(/\d+/)[0]))); const dj = json(`private/detect-${rn}.json`); if (!dj || !Array.isArray(dj.findings)) bad.push(`private/detect-${rn}.json missing or has no findings[] (impeccable detect output; each finding { id, status: fixed|accepted, reason })`); else for (const f of dj.findings) { if (!['fixed', 'accepted'].includes(f.status)) bad.push(`detect finding ${f.id}: not fixed and not accepted`); else if (f.status === 'accepted' && !f.reason) bad.push(`detect finding ${f.id}: accepted without a written reason`); } }
-    bad.push(...orderBad('impeccable-critique-prepass', 'impeccable-typeset-pass', 'the pre-pass review'), ...orderBad('brief-check-prepass', 'impeccable-typeset-pass', 'the brief check'));
+    { const firstSeq = id => { const r = receipts().find(x => x.id === id && x.status === 'ok' && !registryProblem(x)); return r ? r.seq : -1; }; for (const [a, why] of [['impeccable-critique-prepass', 'the pre-pass review'], ['brief-check-prepass', 'the brief check']]) { const fa = firstSeq(a), ft = firstSeq('impeccable-typeset-pass'); if (fa > -1 && ft > -1 && fa > ft) bad.push(`${why}: "${a}" must come before "impeccable-typeset-pass" (receipt order is checked)`); } } // the FIRST run counts: :pages re-runs the brief check later and that is fine
     for (let i = 1; i < PASS_ORDER.length; i++) bad.push(...orderBad(`impeccable-${PASS_ORDER[i - 1]}-pass`, `impeccable-${PASS_ORDER[i]}-pass`, 'the pass order'));
     if (last && ex(last)) { const r = json(last); const f = r && r.floor ? Object.entries(r.floor).filter(([, v]) => v === 'FAIL').map(([k]) => k) : ['unreadable report']; if (f.length) bad.push('audit Floor failures: ' + f.join(', ')); }
   }
@@ -217,7 +217,7 @@ function exportProblems(e) {
   const out = []; const cur = digestDir(e.buildDir || buildDirName());
   if (!cur || !cur.files) out.push(`the build output ${e.buildDir || buildDirName()}/ is gone; the export it described cannot be verified`);
   else if (cur.digest !== e.digest) out.push(`the build output changed after the export was cut (digest ${cur.digest.slice(0, 12)} now, ${String(e.digest).slice(0, 12)} recorded). Run \`node scripts/export-site.mjs\` again and re-run the checks on that export`);
-  const head = gitHead(); if (head && e.commit && e.commit !== 'no-git' && e.commit !== head) out.push(`HEAD is ${head.slice(0, 10)} but the export was cut from ${String(e.commit).slice(0, 10)}; cut the export again from the commit you are releasing`);
+  const head = gitHead(); if (head && e.commit && e.commit !== 'no-git' && !sameShip(e.commit, head)) out.push(`HEAD is ${head.slice(0, 10)} but the export was cut from ${String(e.commit).slice(0, 10)}; cut the export again from the commit you are releasing`);
   return out;
 }
 // Full verification of a phase that was logged done: files, receipts, approved hashes.

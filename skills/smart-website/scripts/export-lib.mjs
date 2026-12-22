@@ -15,6 +15,13 @@ export function digestDir(dir) {
   const walk = (d, rel) => { for (const f of readdirSync(d).sort()) { if (rel === '' && dir === '.' && SKIP.has(f)) continue; if (f === 'node_modules' || f === '.git') continue; const p = join(d, f), r = rel ? rel + '/' + f : f; if (statSync(p).isDirectory()) walk(p, r); else items.push(r + ':' + createHash('sha256').update(readFileSync(p)).digest('hex')); } };
   walk(dir, ''); return { digest: createHash('sha256').update(items.join('\n')).digest('hex'), files: items.length, routes: items.map(x => x.split(':')[0]).filter(x => /\.html$/.test(x)) };
 }
+// The hand-off files are written AFTER the export is cut, so a commit that touches only them (and the workflow log) does not change what is shipped.
+const PAPER = /^(WORKFLOW\.md|HANDOFF\.md|docs\/HANDOFF-MESSAGE\.md)$/;
+export function sameShip(exportCommit, target) {
+  if (!exportCommit || exportCommit === 'no-git' || !target) return true; if (exportCommit === target) return true;
+  const r = spawnSync('git', ['diff', '--name-only', exportCommit + '..' + target], { encoding: 'utf8' }); if (r.status !== 0) return false;
+  const names = r.stdout.split('\n').filter(Boolean); return names.every(n => PAPER.test(n));
+}
 export const gitHead = () => { const r = spawnSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }); return r.status === 0 ? r.stdout.trim() : null; };
 // Tracked or new source outside the build output, private/ and tool folders that is not committed.
 export function dirtySource(buildDir) {

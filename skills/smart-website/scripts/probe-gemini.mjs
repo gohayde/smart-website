@@ -24,7 +24,7 @@ export function probeGemini(bin, timeoutSec = 180) {
   let dir = mkdtempSync(join(tmpdir(), 'sw-gemini-probe-')); let wt = false;
   const g = spawnSync('git', ['worktree', 'add', '--detach', dir], { encoding: 'utf8' }); wt = g.status === 0;
   const prompt = 'Probe, do not ask me anything. Run one cheap design check on this folder (for example list the largest stylesheet) and write your proposed patch as a unified diff, or the single word NOPATCH followed by one line why, to a file named probe.patch in the current folder. Then stop.';
-  const winPrompt = WIN && /\.(cmd|bat)$/i.test(bin) ? '"' + prompt.replace(/"/g, "'") + '"' : prompt; // a .cmd wrapper runs through cmd.exe, which splits an unquoted prompt at the spaces
+  const winPrompt = WIN && needsShell(bin) ? '"' + prompt.replace(/"/g, "'") + '"' : prompt; // a .cmd wrapper runs through cmd.exe, which splits an unquoted prompt at the spaces
   const r = spawnSync(bin, [...auto, promptFlag, winPrompt], { cwd: dir, encoding: 'utf8', timeout: timeoutSec * 1000, shell: WIN });
   const out = ((r.stdout || '') + (r.stderr || '')).trim(); const pf = join(dir, 'probe.patch');
   const wrote = existsSync(pf) && statSync(pf).size > 0;
@@ -41,8 +41,8 @@ export function runnerSpec(seat, bin, promptFile, promptText) {
   const promptFlag = (h.match(/(^|\s)(--prompt|-p|--print|--message|-m)\b/m) || [])[2];
   const am = h.match(/--(yolo|auto-approve|dangerously-skip-permissions|allow-all|accept-all)\b/); const auto = /--approval-mode/.test(h) ? ['--approval-mode', 'yolo'] : (am ? ['--' + am[1]] : null);
   if (!promptFlag || !auto) return { error: `${bin} cannot run unattended (needs ${!promptFlag ? 'a -p/--prompt flag' : 'an auto-approve flag'}); re-run phase 0 (check-tools.mjs)` };
-  const pointer = `Read the file ${String(promptFile).replace(/\\/g, '/')} and do exactly what it says. Do not ask me anything.`;
-  return { bin, args: [...auto, promptFlag, needsShell(bin) ? '"' + pointer + '"' : pointer], shell: sh };
+  const pointer = `Read the file ${String(promptFile).replace(/\\/g, '/')} and do exactly what it says. Do not ask me anything.`; // (a path with spaces is fine: the whole pointer is one quoted argument)
+  return { bin: sh && /\s/.test(bin) && !/^".*"$/.test(bin) ? '"' + bin + '"' : bin, args: [...auto, promptFlag, needsShell(bin) ? '"' + pointer + '"' : pointer], shell: sh };
 }
 export function findGemini() {
   const WIN = process.platform === 'win32'; if (process.env.SW_GEMINI_BIN) return process.env.SW_GEMINI_BIN;

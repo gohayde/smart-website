@@ -6,7 +6,7 @@
 //   node export-site.mjs --check checker=pass --check lighthouse=pass ...   also record check results for THIS digest (they reset when the digest changes)
 //   node export-site.mjs --verify                     compare the build output now with private/EXPORT.json (use this in CI before the release)
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { buildDirName, digestDir, gitHead, dirtySource } from './export-lib.mjs';
+import { buildDirName, digestDir, gitHead, dirtySource, sameShip } from './export-lib.mjs';
 const argv = process.argv.slice(2); const OUT = 'private/EXPORT.json';
 const checks = argv.flatMap((a, i) => a === '--check' && argv[i + 1] ? [argv[i + 1]] : []);
 const jr = f => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
@@ -15,7 +15,7 @@ if (!now || !now.files) { console.log(`EXPORT REFUSED\n- no build output in ${bd
 const old = jr(OUT);
 if (argv.includes('--verify')) {
   const bad = []; if (!old || !old.digest) bad.push(`${OUT} has no digest: run export-site.mjs`); else if (old.digest !== now.digest) bad.push(`the build output in ${bd}/ is not the export that was checked and approved (digest ${now.digest.slice(0, 12)} now, ${old.digest.slice(0, 12)} recorded)`);
-  const head = gitHead(); if (old && old.commit && head && old.commit !== head) bad.push(`HEAD is ${head.slice(0, 10)} but the export was cut from ${old.commit.slice(0, 10)}`);
+  const head = gitHead(); if (old && old.commit && head && !sameShip(old.commit, head)) bad.push(`HEAD is ${head.slice(0, 10)} but the export was cut from ${old.commit.slice(0, 10)}`);
   if (bad.length) { console.log('EXPORT VERIFY FAIL\n- ' + bad.join('\n- ')); process.exit(1); } console.log(`export verified: ${now.digest.slice(0, 12)} (${now.files} files, commit ${(old.commit || 'no-git').slice(0, 10)})`); process.exit(0);
 }
 const dirty = dirtySource(bd); if (dirty && dirty.length) { console.log(`EXPORT REFUSED\n- source is not committed (${dirty.slice(0, 4).join(', ')}${dirty.length > 4 ? ', ...' : ''}); commit first so the export names a commit`); process.exit(1); }

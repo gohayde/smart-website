@@ -13,7 +13,7 @@
 // logged in one line (cards.mjs decision --auto). Anything that changes the look or the words gets a card.
 // If the runner is Claude itself the script cannot drive it: it prints the exact steps and exits 3 (then run the command with the Skill tool and make the receipt
 // with run-skill.mjs --ran-by claude).
-import { existsSync, readFileSync, writeFileSync, mkdirSync, cpSync, rmSync, mkdtempSync, symlinkSync, unlinkSync, statSync, readdirSync, appendFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, cpSync, rmSync, mkdtempSync, symlinkSync, rmdirSync, statSync, readdirSync, appendFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -55,6 +55,10 @@ const runSkill = (...a) => spawnSync(process.execPath, [join(HERE, 'run-skill.mj
 const sha = f => createHash('sha256').update(readFileSync(f)).digest('hex');
 const begin = runSkill('--begin', 'impeccable', cmd, '--id', id); if (begin.status !== 0) die((begin.stderr || begin.stdout || 'could not begin the receipt').trim());
 
+function patchTouchesWords(patch) { // a changed line in a page or component file that is more than a comment, a blank or markup attributes counts as words
+  let file = ''; for (const l of patch.split('\n')) { const f = l.match(/^\+\+\+ b\/(.+)$/); if (f) { file = f[1]; continue; } if (!/^[+-](?![+-])/.test(l) || !/\.(astro|html|md|mdx|tsx|jsx|vue|svelte|json)$/i.test(file) || /^content\//.test(file)) continue; const t = l.slice(1).replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '').trim(); if (!t || /^(\/\/|\*|\/\*)/.test(t)) continue; if (/>[^<>{}]*[A-Za-z][^<>{}]*</.test(t) || /^[A-Za-z][^<>={}]*[A-Za-z]$/.test(t) || /(alt|title|aria-label|placeholder|content)="[^"]*[A-Za-z]/.test(t) || /"[^"]*[A-Za-z]{3,}[^"]*"\s*[,}]?$/.test(t) && /\.json$/i.test(file)) return true; }
+  return false;
+}
 function finish(writes, extra = []) {
   const r = runSkill('impeccable', cmd, '--id', id, '--ran-by', runner, '--writes', writes.join(','), ...(arg('--reads') ? ['--reads', arg('--reads')] : []), ...(arg('--reason') ? ['--reason', arg('--reason')] : []), ...extra);
   process.stdout.write(r.stdout || ''); process.stderr.write(r.stderr || ''); process.exit(r.status || 0);
@@ -71,11 +75,11 @@ if (stage !== 'pass') {
 // ---- stage "pass": propose-only in a throwaway checkout
 const buildDir = (() => { try { const m = readFileSync('AGENTS.md', 'utf8').match(/^\s*(?:\*\*)?Build output(?:\*\*)?:\s*`?([\w./-]+)/im); if (m) return m[1]; } catch {} return existsSync('out') && !existsSync('dist') ? 'out' : 'dist'; })();
 if (!existsSync('package.json')) die('no package.json: the pass needs a project that builds');
-const SKIP = new Set(['node_modules', '.git', 'private', 'dist', 'out', '.astro', '.smart-website', '.claude', '.wrangler']);
+const SKIP = new Set(['node_modules', '.git', 'private', 'dist', 'out', '.astro', '.claude', '.wrangler']); // .smart-website IS copied: the project's own prebuild guard lives there
 const tmp = mkdtempSync(join(tmpdir(), `sw-pass-${cmd}-`));
-const cleanup = () => { try { const nm = join(tmp, 'node_modules'); if (existsSync(nm)) unlinkSync(nm); } catch {} try { rmSync(tmp, { recursive: true, force: true, maxRetries: 3 }); } catch {} };
+const cleanup = () => { try { const nm = join(tmp, 'node_modules'); if (existsSync(nm)) rmdirSync(nm); } catch {} try { rmSync(tmp, { recursive: true, force: true, maxRetries: 3 }); } catch {} };
 cpSync(process.cwd(), tmp, { recursive: true, filter: s => !SKIP.has(s.slice(process.cwd().length).split(/[\\/]/).filter(Boolean)[0] || '') });
-if (existsSync('node_modules')) { try { symlinkSync(resolve('node_modules'), join(tmp, 'node_modules'), 'junction'); } catch {} }
+if (existsSync('node_modules')) { try { symlinkSync(resolve('node_modules'), join(tmp, 'node_modules'), 'junction'); } catch (e) { cleanup(); die(`cannot link node_modules into the throwaway copy (${e.code || e.message}); run npm install in the project and try again`); } }
 const git = (...a) => spawnSync('git', ['-c', 'user.name=sw', '-c', 'user.email=sw@example.invalid', '-c', 'core.autocrlf=false', ...a], { cwd: tmp, encoding: 'utf8' });
 git('init', '-q'); git('add', '-A'); git('commit', '-q', '-m', 'base');
 const build = () => spawnSync('npm', ['run', 'build'], { cwd: tmp, encoding: 'utf8', shell: process.platform === 'win32', env: { ...process.env, CI: '1' } });
@@ -110,8 +114,9 @@ try {
   r = build(); buildOk = r.status === 0; if (!buildOk) why = ((r.stderr || r.stdout || '').trim().split('\n').pop() || '').slice(0, 160);
   afterPics = buildOk ? await shoot('after') : (() => { for (const [w, suf] of [[1440, ''], [390, '-390']]) writeFileSync(`private/pass/${cmd}-after${suf}.png`, readFileSync(beforePics[w === 1440 ? 0 : 1])); return [`private/pass/${cmd}-after.png`, `private/pass/${cmd}-after-390.png`]; })();
   const samePics = buildOk && beforePics.every((f, i) => sha(f) === sha(afterPics[i]));
-  const touchesContent = names.some(n => /^content\//.test(n)); const nothing = names.length === 0;
-  const visible = !(samePics && !touchesContent) || !buildOk; // no visible difference and no word changed: no card
+  const touchesContent = names.some(n => /^content\//.test(n)) || patchTouchesWords(patch); const nothing = names.length === 0;
+  const motionOrState = ['animate', 'delight'].includes(cmd) && !nothing || /^[+-].*(@keyframes|transition|animation|:hover|:focus|:active|:checked|:target|prefers-reduced-motion|aria-)/m.test(patch); // the pictures are shot with motion switched off, so these never show there
+  const visible = !(samePics && !touchesContent && !motionOrState) || !buildOk; // no visible difference and no word changed: no card
   writeFileSync(`private/pass/${cmd}.json`, JSON.stringify({ command: cmd, runner, visible, noChange: nothing, samePictures: samePics, touchesContent, buildOk, buildError: why || undefined, files: names, patchBytes: Buffer.byteLength(patch), at: new Date().toISOString() }, null, 2) + '\n');
   console.log(`${cmd}: ${nothing ? 'no change proposed' : names.length + ' file(s) proposed'}; pictures ${samePics ? 'identical' : 'differ'}${touchesContent ? '; content words touched' : ''}${buildOk ? '' : '; THE PATCH DOES NOT BUILD (' + why + ')'}; ${visible ? 'needs a card' : 'no card needed (log it in one line: cards.mjs decision --cmd ' + cmd + ' --decision apply --auto)'}`);
 } catch (e) { cleanup(); die(`the pass could not finish: ${e.message}`); }
