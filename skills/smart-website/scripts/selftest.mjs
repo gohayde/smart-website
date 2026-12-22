@@ -94,11 +94,17 @@ t('one short question PASSES', rp('Which look do you prefer?').status === 0);
 r = spawnSync('node', [join(S, 'check-reply.mjs'), '--lint-commands', join(S, '..', '..', '..', 'commands')], { encoding: 'utf8' }); t('every command file has the card rule and a Questions section', r.status === 0, out(r));
 
 // 11. Gemini unable to run unattended: blocked, ONE fallback card, later receipts show ran_by codex   (SIMULATED binary)
-if (process.platform !== 'win32') {
-  w('fakegem.sh', '#!/bin/sh\nif [ "$1" = "--help" ]; then echo "  -p, --prompt   run non-interactively"; echo "  --yolo   auto-approve"; exit 0; fi\necho "Error: permission denied, cannot write files without approval" >&2; exit 1\n'); chmodSync(join(dir, 'fakegem.sh'), 0o755);
-  r = spawnSync('node', [join(S, 'check-tools.mjs')], { cwd: dir, encoding: 'utf8', env: { ...process.env, SW_GEMINI_BIN: join(dir, 'fakegem.sh') } });
-  const tl = JSON.parse(readFileSync(join(dir, 'private/tools.json'), 'utf8')); t('check-tools records gemini: blocked with the reason', tl.seats.gemini.status === 'blocked' && /permission denied/.test(tl.seats.gemini.reason || ''), JSON.stringify(tl.seats.gemini));
-  tl.seats.codex = { ok: true, bin: 'codex', version: 'simulated' }; wd('private/tools.json', tl);
+{
+  // Gemini is a fake binary that refuses to write files (a shell script, so only where sh exists); on Windows the same state is written by hand. Either way tools.json says gemini blocked and codex ok.
+  let tl;
+  if (process.platform !== 'win32') {
+    w('fakegem.sh', '#!/bin/sh\nif [ "$1" = "--help" ]; then echo "  -p, --prompt   run non-interactively"; echo "  --yolo   auto-approve"; exit 0; fi\necho "Error: permission denied, cannot write files without approval" >&2; exit 1\n'); chmodSync(join(dir, 'fakegem.sh'), 0o755);
+    w('fakecodex.sh', '#!/bin/sh\nif [ "$1" = "--version" ]; then echo codex-fake; exit 0; fi\nif [ "$2" = "--help" ]; then echo "  --full-auto"; exit 0; fi\necho "a tiny diff" > probe.patch\nexit 0\n'); chmodSync(join(dir, 'fakecodex.sh'), 0o755);
+    r = spawnSync('node', [join(S, 'check-tools.mjs')], { cwd: dir, encoding: 'utf8', env: { ...process.env, SW_GEMINI_BIN: join(dir, 'fakegem.sh'), SW_CODEX_BIN: join(dir, 'fakecodex.sh') } });
+    tl = JSON.parse(readFileSync(join(dir, 'private/tools.json'), 'utf8')); t('check-tools records gemini: blocked with the reason', tl.seats.gemini.status === 'blocked' && /permission denied/.test(tl.seats.gemini.reason || ''), JSON.stringify(tl.seats.gemini));
+    t('check-tools gives Codex the same unattended write test (fake codex that writes probe.patch: ok)', tl.seats.codex.status === 'ok', JSON.stringify(tl.seats.codex));
+  } else { tl = { seats: { gemini: { ok: false, status: 'blocked', reason: 'simulated: permission denied' }, codex: { ok: true, status: 'ok' } } }; wd('private/tools.json', tl); }
+  tl.seats.codex = { ok: true, status: 'ok', bin: 'codex', version: 'simulated' }; wd('private/tools.json', tl);
   r = run('gate.mjs', 'done', '0'); t('gate 0 refuses until the fallback card is answered', /fallback card/.test(out(r)), out(r));
   r = run('cards.mjs', 'fallback', '--runner', 'codex'); t('the fallback cannot be recorded without the card', r.status !== 0, out(r));
   card('gemini-fallback', 'Gemini cannot run unattended here, Codex will run the Impeccable pass. OK?', 'Yes, Codex runs it (Recommended) :: Codex runs every Impeccable command | No, Claude runs it :: Claude runs them | Wait :: you fix Gemini first', 'Yes, Codex runs it');
