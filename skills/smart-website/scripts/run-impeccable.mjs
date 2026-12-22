@@ -9,17 +9,18 @@
 //
 // :pass (stage "pass") is propose-only. The project is copied to a temp folder, built, photographed (before), the seat runs the command there, the temp
 // folder is built and photographed again (after), and the difference becomes private/pass/<cmd>.patch. The original project is never touched.
-// private/pass/<cmd>.json says whether the pictures differ. A proposal whose pictures are identical and which touches no content/ file needs NO card: it is
-// logged in one line (cards.mjs decision --auto). Anything that changes the look or the words gets a card.
+// private/pass/<cmd>.json records whether pictures, visible text (at 1440 or 390), attributes (href/alt/aria-*/title), or normalized CSS changed.
+// Only when pictures, text, attributes and normalized CSS are all identical (and no content/motion change) is visible: false (no card needed, logged
+// in one line via cards.mjs decision --auto). Anything else gets a card.
 // If the runner is Claude itself the script cannot drive it: it prints the exact steps and exits 3 (then run the command with the Skill tool and make the receipt
 // with run-skill.mjs --ran-by claude).
-import { existsSync, readFileSync, writeFileSync, mkdirSync, cpSync, rmSync, mkdtempSync, symlinkSync, rmdirSync, statSync, readdirSync, appendFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, cpSync, rmSync, mkdtempSync, symlinkSync, rmdirSync, unlinkSync, statSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join, dirname, resolve, extname, sep } from 'node:path';
+import { join, dirname, resolve, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stageProblem } from './registry.mjs';
 import { findGemini, findCodex, runnerSpec } from './probe-gemini.mjs';
@@ -59,6 +60,65 @@ function patchTouchesWords(patch) { // a changed line in a page or component fil
   let file = ''; for (const l of patch.split('\n')) { const f = l.match(/^\+\+\+ b\/(.+)$/); if (f) { file = f[1]; continue; } if (!/^[+-](?![+-])/.test(l) || !/\.(astro|html|md|mdx|tsx|jsx|vue|svelte|json)$/i.test(file) || /^content\//.test(file)) continue; const t = l.slice(1).replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '').trim(); if (!t || /^(\/\/|\*|\/\*)/.test(t)) continue; if (/>[^<>{}]*[A-Za-z][^<>{}]*</.test(t) || /^[A-Za-z][^<>={}]*[A-Za-z]$/.test(t) || /(alt|title|aria-label|placeholder|content)="[^"]*[A-Za-z]/.test(t) || /"[^"]*[A-Za-z]{3,}[^"]*"\s*[,}]?$/.test(t) && /\.json$/i.test(file)) return true; }
   return false;
 }
+
+// Normalize hashed asset filenames (e.g. _astro/index.B7xK9q2A.css, assets/app-3f4a5b6c.js) without touching real links or words.
+const normAssetPath = s => String(s)
+  .replace(/((?:^|\/)(?:_astro|_next\/static|assets)\/[^/?#"' )]*?[._-])[A-Za-z0-9_-]{6,}(\.(?:css|js|mjs|cjs|woff2?|ttf|otf|png|jpe?g|webp|avif|svg|ico|map))(?=[?#"' )]|$)/gi, '$1HASH$2')
+  .replace(/([./_-])(?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{6,}(\.(?:css|js|mjs|cjs|woff2?|ttf|otf|png|jpe?g|webp|avif|svg|ico|map))(?=[?#"' )]|$)/gi, '$1HASH$2');
+const normWs = s => String(s || '').replace(/\s+/g, ' ').trim();
+const normCss = s => normAssetPath(String(s || '').replace(/\/\*[\s\S]*?\*\//g, ''))
+  .replace(/\s+/g, ' ')
+  .replace(/\s*([{};,])\s*/g, '$1')
+  .replace(/;}/g, '}')
+  .trim();
+
+// Read built HTML and CSS files directly from the throwaway build folder and produce normalized snapshots for text, attributes and CSS.
+function snapshotBuiltDir(root) {
+  const htmlTexts = [], htmlAttrs = [], cssFiles = [], inlineStyles = [];
+  if (!existsSync(root)) return { htmlText: '', htmlAttrs: '', css: '' };
+  const walk = (d, rel) => {
+    for (const f of readdirSync(d).sort()) {
+      if (f === 'node_modules' || f === '.git') continue;
+      const p = join(d, f), r = rel ? rel + '/' + f : f;
+      if (statSync(p).isDirectory()) { walk(p, r); continue; }
+      const ext = extname(f).toLowerCase();
+      if (ext === '.css') {
+        cssFiles.push(normAssetPath(r) + ':' + normCss(readFileSync(p, 'utf8')));
+      } else if (ext === '.html' || ext === '.htm') {
+        const raw = readFileSync(p, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+        let si = 0;
+        for (const m of raw.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) {
+          inlineStyles.push(`${r}#style${si++}:${normCss(m[1])}`);
+        }
+        const noScriptStyle = raw.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ');
+        const pageAttrs = [];
+        let ti = 0;
+        for (const tm of noScriptStyle.matchAll(/<([a-z][a-z0-9-]*)\b([^>]*)>/gi)) {
+          const tag = tm[1].toLowerCase(), attrStr = tm[2] || '';
+          const sm = attrStr.match(/\bstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+          if (sm) inlineStyles.push(`${r}#inline${ti++}:${normCss(sm[1] ?? sm[2] ?? '')}`);
+          const hits = [];
+          for (const am of attrStr.matchAll(/\b(href|alt|title|aria-[a-z0-9-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)) {
+            const k = am[1].toLowerCase();
+            let v = normWs(am[2] ?? am[3] ?? am[4] ?? '');
+            if (k === 'href' && tag === 'link') v = normAssetPath(v);
+            hits.push([k, v]);
+          }
+          if (hits.length) { hits.sort((a, b) => a[0].localeCompare(b[0])); pageAttrs.push([tag, hits]); }
+        }
+        htmlAttrs.push([r, pageAttrs]);
+        htmlTexts.push([r, normWs(noScriptStyle.replace(/<[^>]+>/g, ' '))]);
+      }
+    }
+  };
+  walk(root, '');
+  return {
+    htmlText: JSON.stringify(htmlTexts),
+    htmlAttrs: JSON.stringify(htmlAttrs),
+    css: JSON.stringify([...cssFiles.sort(), ...inlineStyles.sort()]),
+  };
+}
+
 function finish(writes, extra = []) {
   const r = runSkill('impeccable', cmd, '--id', id, '--ran-by', runner, '--writes', writes.join(','), ...(arg('--reads') ? ['--reads', arg('--reads')] : []), ...(arg('--reason') ? ['--reason', arg('--reason')] : []), ...extra);
   process.stdout.write(r.stdout || ''); process.stderr.write(r.stderr || ''); process.exit(r.status || 0);
@@ -78,7 +138,7 @@ const buildDir = (() => { try { const m = readFileSync('AGENTS.md', 'utf8').matc
 if (!existsSync('package.json')) die('no package.json: the pass needs a project that builds');
 const SKIP = new Set(['node_modules', '.git', 'private', 'dist', 'out', '.astro', '.claude', '.wrangler']); // .smart-website IS copied: the project's own prebuild guard lives there
 const tmp = mkdtempSync(join(tmpdir(), `sw-pass-${cmd}-`));
-const cleanup = () => { try { const nm = join(tmp, 'node_modules'); if (existsSync(nm)) rmdirSync(nm); } catch {} try { rmSync(tmp, { recursive: true, force: true, maxRetries: 3 }); } catch {} };
+const cleanup = () => { try { const nm = join(tmp, 'node_modules'); if (existsSync(nm)) { if (process.platform === 'win32') rmdirSync(nm); else unlinkSync(nm); } } catch {} try { rmSync(tmp, { recursive: true, force: true, maxRetries: 3 }); } catch {} };
 cpSync(process.cwd(), tmp, { recursive: true, filter: s => !SKIP.has(s.slice(process.cwd().length).split(/[\\/]/).filter(Boolean)[0] || '') });
 if (existsSync('node_modules')) { try { symlinkSync(resolve('node_modules'), join(tmp, 'node_modules'), 'junction'); } catch (e) { cleanup(); die(`cannot link node_modules into the throwaway copy (${e.code || e.message}); run npm install in the project and try again`); } }
 const git = (...a) => spawnSync('git', ['-c', 'user.name=sw', '-c', 'user.email=sw@example.invalid', '-c', 'core.autocrlf=false', ...a], { cwd: tmp, encoding: 'utf8' });
@@ -93,18 +153,38 @@ async function shoot(tag) {
   const srv = createServer((q, s) => { let p = decodeURIComponent((q.url || '/').split('?')[0]); let f = join(root, p); if (!f.startsWith(root)) { s.writeHead(403).end(); return; } try { if (statSync(f).isDirectory()) f = join(f, 'index.html'); } catch {} if (!existsSync(f)) { s.writeHead(404).end('not found'); return; } s.writeHead(200, { 'content-type': MIME[extname(f)] || 'application/octet-stream' }).end(readFileSync(f)); });
   await new Promise(r => srv.listen(0, '127.0.0.1', r)); const port = srv.address().port;
   let b; try { b = await chromium.launch(); } catch (e) { if (!CH) throw e; b = await chromium.launch({ executablePath: CH }); }
-  const out = [];
+  const out = [], doms = [];
   for (const [w, h, suf] of [[1440, 900, ''], [390, 800, '-390']]) {
     const pg = await b.newPage({ viewport: { width: w, height: h } }); await pg.goto(`http://127.0.0.1:${port}${arg('--page', '/')}`, { waitUntil: 'load' }); await pg.waitForTimeout(700);
+    // Capture rendered body.innerText and href/alt/aria-*/title attributes inside this existing page (no extra browser launches).
+    const dom = await pg.evaluate(() => {
+      const ws = s => String(s || '').replace(/\s+/g, ' ').trim();
+      const innerText = ws(document.body ? document.body.innerText : '');
+      const attrs = [];
+      for (const el of document.querySelectorAll('*')) {
+        const tg = el.tagName.toLowerCase();
+        const hit = [];
+        for (const a of el.attributes) {
+          const n = a.name.toLowerCase();
+          if (n === 'href' || n === 'alt' || n === 'title' || n.startsWith('aria-')) hit.push([n, ws(a.value)]);
+        }
+        if (hit.length) { hit.sort((x, y) => x[0].localeCompare(y[0])); attrs.push([tg, hit]); }
+      }
+      return { innerText, attrs };
+    });
+    for (const [tg, hit] of dom.attrs) if (tg === 'link') for (const pair of hit) if (pair[0] === 'href') pair[1] = normAssetPath(pair[1]);
+    doms.push(dom);
     await pg.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}' }).catch(() => {}); await pg.waitForTimeout(150);
     const f = `private/pass/${cmd}-${tag}${suf}.png`; mkdirSync('private/pass', { recursive: true }); await pg.screenshot({ path: f, fullPage: true }); out.push(f); await pg.close();
   }
-  await b.close(); srv.close(); return out;
+  await b.close(); srv.close(); return { pics: out, doms };
 }
 let beforePics, afterPics, buildOk = true, why = '';
 try {
   let r = build(); if (r.status !== 0) { cleanup(); die(`the project does not build before the pass starts (${((r.stderr || r.stdout || '').trim().split('\n').pop() || '').slice(0, 160)}). Fix the build first`); }
-  beforePics = await shoot('before');
+  const beforeSnap = snapshotBuiltDir(join(tmp, buildDir));
+  const beforeShot = await shoot('before');
+  beforePics = beforeShot.pics;
   rmSync(join(tmp, buildDir), { recursive: true, force: true });
   mkdirSync('private/prompts', { recursive: true }); const pf = resolve(`private/prompts/${id}.md`); writeFileSync(pf, prompt);
   const run = rcmd(tmp, pf); if (run.status !== 0) { cleanup(); die(`${runner} did not finish ${cmd} unattended (exit ${run.status}${run.error ? ', ' + run.error.code : ''}). ${((run.stderr || run.stdout || '').trim().split('\n').pop() || '').slice(0, 200)}`); }
@@ -113,13 +193,19 @@ try {
   const bad = names.filter(n => /^(private|node_modules|\.git)\//.test(n)); if (bad.length) { cleanup(); die(`${runner} changed files it must not touch: ${bad.join(', ')}`); }
   writeFileSync(`private/pass/${cmd}.patch`, patch);
   r = build(); buildOk = r.status === 0; if (!buildOk) why = ((r.stderr || r.stdout || '').trim().split('\n').pop() || '').slice(0, 160);
-  afterPics = buildOk ? await shoot('after') : (() => { for (const [w, suf] of [[1440, ''], [390, '-390']]) writeFileSync(`private/pass/${cmd}-after${suf}.png`, readFileSync(beforePics[w === 1440 ? 0 : 1])); return [`private/pass/${cmd}-after.png`, `private/pass/${cmd}-after-390.png`]; })();
+  const afterSnap = buildOk ? snapshotBuiltDir(join(tmp, buildDir)) : null;
+  const afterShot = buildOk ? await shoot('after') : null;
+  afterPics = afterShot ? afterShot.pics : (() => { for (const [w, suf] of [[1440, ''], [390, '-390']]) writeFileSync(`private/pass/${cmd}-after${suf}.png`, readFileSync(beforePics[w === 1440 ? 0 : 1])); return [`private/pass/${cmd}-after.png`, `private/pass/${cmd}-after-390.png`]; })();
   const samePics = buildOk && beforePics.every((f, i) => sha(f) === sha(afterPics[i]));
-  const touchesContent = names.some(n => /^content\//.test(n)) || patchTouchesWords(patch); const nothing = names.length === 0;
+  const textChanged = buildOk && (beforeShot.doms.some((d0, i) => d0.innerText !== afterShot.doms[i].innerText) || beforeSnap.htmlText !== afterSnap.htmlText);
+  const attrsChanged = buildOk && (beforeShot.doms.some((d0, i) => JSON.stringify(d0.attrs) !== JSON.stringify(afterShot.doms[i].attrs)) || beforeSnap.htmlAttrs !== afterSnap.htmlAttrs);
+  const cssChanged = buildOk && (beforeSnap.css !== afterSnap.css);
+  const touchesContent = names.some(n => /^content\//.test(n)) || patchTouchesWords(patch) || textChanged;
+  const nothing = names.length === 0;
   const motionOrState = ['animate', 'delight'].includes(cmd) && !nothing || /^[+-].*(@keyframes|transition|animation|:hover|:focus|:active|:checked|:target|prefers-reduced-motion|aria-)/m.test(patch); // the pictures are shot with motion switched off, so these never show there
-  const visible = !(samePics && !touchesContent && !motionOrState) || !buildOk; // no visible difference and no word changed: no card
-  writeFileSync(`private/pass/${cmd}.json`, JSON.stringify({ command: cmd, runner, visible, noChange: nothing, samePictures: samePics, touchesContent, buildOk, buildError: why || undefined, files: names, patchBytes: Buffer.byteLength(patch), at: new Date().toISOString() }, null, 2) + '\n');
-  console.log(`${cmd}: ${nothing ? 'no change proposed' : names.length + ' file(s) proposed'}; pictures ${samePics ? 'identical' : 'differ'}${touchesContent ? '; content words touched' : ''}${buildOk ? '' : '; THE PATCH DOES NOT BUILD (' + why + ')'}; ${visible ? 'needs a card' : 'no card needed (log it in one line: cards.mjs decision --cmd ' + cmd + ' --decision apply --auto)'}`);
+  const visible = !buildOk || !samePics || textChanged || attrsChanged || cssChanged || touchesContent || motionOrState; // only when pictures, text, attributes and normalized CSS are all identical is it visible: false
+  writeFileSync(`private/pass/${cmd}.json`, JSON.stringify({ command: cmd, runner, visible, noChange: nothing, samePictures: samePics, touchesContent, textChanged, attrsChanged, cssChanged, buildOk, buildError: why || undefined, files: names, patchBytes: Buffer.byteLength(patch), at: new Date().toISOString() }, null, 2) + '\n');
+  console.log(`${cmd}: ${nothing ? 'no change proposed' : names.length + ' file(s) proposed'}; pictures ${samePics ? 'identical' : 'differ'}${textChanged ? '; visible text changed' : ''}${attrsChanged ? '; attributes changed' : ''}${cssChanged ? '; CSS changed' : ''}${touchesContent && !textChanged ? '; content words touched' : ''}${buildOk ? '' : '; THE PATCH DOES NOT BUILD (' + why + ')'}; ${visible ? 'needs a card' : 'no card needed (log it in one line: cards.mjs decision --cmd ' + cmd + ' --decision apply --auto)'}`);
 } catch (e) { cleanup(); die(`the pass could not finish: ${e.message}`); }
 cleanup();
 finish([`private/pass/${cmd}.patch`, `private/pass/${cmd}-before.png`, `private/pass/${cmd}-after.png`, `private/pass/${cmd}-before-390.png`, `private/pass/${cmd}-after-390.png`, `private/pass/${cmd}.json`]);

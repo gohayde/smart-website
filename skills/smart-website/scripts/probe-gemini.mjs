@@ -12,20 +12,28 @@ import { join } from 'node:path';
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i > -1 ? process.argv[i + 1] : d; };
 // On Windows a .cmd or .bat needs a shell, an .exe (agy.exe) must NOT get one: the shell mangles a long prompt.
 const needsShell = b => process.platform === 'win32' && (/\.(cmd|bat)$/i.test(b) || (!/\.\w+$/.test(b) && !/^agy$/i.test(b)));
+const qbin = (b, sh) => sh && /\s/.test(b) && !/^".*"$/.test(b) ? '"' + b + '"' : b;
+const pickAutoFlag = h => {
+  if (/--approval-mode/.test(h)) return ['--approval-mode', 'yolo'];
+  const am = h.match(/--(yolo|auto-approve|dangerously-skip-permissions|allow-all|accept-all)\b/);
+  if (am) return ['--' + am[1]];
+  if (/(^|\s)-y\b/m.test(h)) return ['-y'];
+  return null;
+};
 export function probeGemini(bin, timeoutSec = 180) {
   const WIN = needsShell(bin);
   if (!bin) return { status: 'missing', reason: 'no gemini or agy binary found' };
-  const help = spawnSync(bin, ['--help'], { encoding: 'utf8', shell: WIN }); const h = (help.stdout || '') + (help.stderr || '');
+  const help = spawnSync(qbin(bin, WIN), ['--help'], { encoding: 'utf8', shell: WIN }); const h = (help.stdout || '') + (help.stderr || '');
   if (help.error || (help.status !== 0 && !h.trim())) return { status: 'missing', reason: `${bin} --help did not run`, bin };
   const promptFlag = (h.match(/(^|\s)(--prompt|-p|--print|--message|-m)\b/m) || [])[2];
-  const auto = /--approval-mode/.test(h) ? ['--approval-mode', 'yolo'] : (h.match(/--(yolo|auto-approve|dangerously-skip-permissions|allow-all|accept-all)\b/) ? ['--' + h.match(/--(yolo|auto-approve|dangerously-skip-permissions|allow-all|accept-all)\b/)[1]] : (/(^|\s)-y\b/m.test(h) ? ['-y'] : null));
+  const auto = pickAutoFlag(h);
   if (!promptFlag) return { status: 'blocked', reason: 'no non-interactive flag (-p, --prompt) in --help, so it cannot run unattended', bin };
-  if (!auto) return { status: 'blocked', reason: 'no auto-approve flag (--yolo, --approval-mode) in --help, so it stops to ask for file permissions', bin };
+  if (!auto) return { status: 'blocked', reason: 'no auto-approve flag (--yolo, -y, --approval-mode) in --help, so it stops to ask for file permissions', bin };
   let dir = mkdtempSync(join(tmpdir(), 'sw-gemini-probe-')); let wt = false;
   const g = spawnSync('git', ['worktree', 'add', '--detach', dir], { encoding: 'utf8' }); wt = g.status === 0;
   const prompt = 'Probe, do not ask me anything. Run one cheap design check on this folder (for example list the largest stylesheet) and write your proposed patch as a unified diff, or the single word NOPATCH followed by one line why, to a file named probe.patch in the current folder. Then stop.';
   const winPrompt = WIN && needsShell(bin) ? '"' + prompt.replace(/"/g, "'") + '"' : prompt; // a .cmd wrapper runs through cmd.exe, which splits an unquoted prompt at the spaces
-  const r = spawnSync(bin, [...auto, promptFlag, winPrompt], { cwd: dir, encoding: 'utf8', timeout: timeoutSec * 1000, shell: WIN });
+  const r = spawnSync(qbin(bin, WIN), [...auto, promptFlag, winPrompt], { cwd: dir, encoding: 'utf8', timeout: timeoutSec * 1000, shell: WIN });
   const out = ((r.stdout || '') + (r.stderr || '')).trim(); const pf = join(dir, 'probe.patch');
   const wrote = existsSync(pf) && statSync(pf).size > 0;
   const res = wrote ? { status: 'ok', reason: 'wrote probe.patch unattended', bin } : { status: 'blocked', bin, reason: r.error && r.error.code === 'ETIMEDOUT' ? `did not finish unattended in ${timeoutSec}s` : (out.split('\n').filter(l => /permission|denied|approve|sign.?in|log.?in|auth|expired|quota|not allowed|trust/i.test(l)).pop() || out.split('\n').pop() || `exit ${r.status}, no patch written`).slice(0, 200) };
@@ -36,13 +44,13 @@ export function probeGemini(bin, timeoutSec = 180) {
 // command line breaks on Windows, so the prompt goes in a FILE and only a short pointer is passed; Codex reads the whole prompt on stdin.
 export function runnerSpec(seat, bin, promptFile, promptText) {
   const sh = needsShell(bin);
-  if (seat === 'codex') { const h = (r => (r.stdout || '') + (r.stderr || ''))(spawnSync(bin, ['exec', '--help'], { encoding: 'utf8', shell: sh })); return { bin, args: ['exec', ...(/--full-auto/.test(h) ? ['--full-auto'] : ['--sandbox', 'workspace-write']), ...(/--skip-git-repo-check/.test(h) ? ['--skip-git-repo-check'] : []), '-'], input: promptText, shell: sh }; }
-  const h = (r => (r.stdout || '') + (r.stderr || ''))(spawnSync(bin, ['--help'], { encoding: 'utf8', shell: sh }));
+  if (seat === 'codex') { const h = (r => (r.stdout || '') + (r.stderr || ''))(spawnSync(qbin(bin, sh), ['exec', '--help'], { encoding: 'utf8', shell: sh })); return { bin: qbin(bin, sh), args: ['exec', ...(/--full-auto/.test(h) ? ['--full-auto'] : ['--sandbox', 'workspace-write']), ...(/--skip-git-repo-check/.test(h) ? ['--skip-git-repo-check'] : []), '-'], input: promptText, shell: sh }; }
+  const h = (r => (r.stdout || '') + (r.stderr || ''))(spawnSync(qbin(bin, sh), ['--help'], { encoding: 'utf8', shell: sh }));
   const promptFlag = (h.match(/(^|\s)(--prompt|-p|--print|--message|-m)\b/m) || [])[2];
-  const am = h.match(/--(yolo|auto-approve|dangerously-skip-permissions|allow-all|accept-all)\b/); const auto = /--approval-mode/.test(h) ? ['--approval-mode', 'yolo'] : (am ? ['--' + am[1]] : null);
+  const auto = pickAutoFlag(h);
   if (!promptFlag || !auto) return { error: `${bin} cannot run unattended (needs ${!promptFlag ? 'a -p/--prompt flag' : 'an auto-approve flag'}); re-run phase 0 (check-tools.mjs)` };
   const pointer = `Read the file ${String(promptFile).replace(/\\/g, '/')} and do exactly what it says. Do not ask me anything.`; // (a path with spaces is fine: the whole pointer is one quoted argument)
-  return { bin: sh && /\s/.test(bin) && !/^".*"$/.test(bin) ? '"' + bin + '"' : bin, args: [...auto, promptFlag, needsShell(bin) ? '"' + pointer + '"' : pointer], shell: sh };
+  return { bin: qbin(bin, sh), args: [...auto, promptFlag, needsShell(bin) ? '"' + pointer + '"' : pointer], shell: sh };
 }
 export function findGemini() {
   const WIN = process.platform === 'win32'; if (process.env.SW_GEMINI_BIN) return process.env.SW_GEMINI_BIN;
@@ -53,14 +61,14 @@ export function findGemini() {
 export function findCodex() { if (process.env.SW_CODEX_BIN) return process.env.SW_CODEX_BIN; const r = spawnSync('codex', ['--version'], { encoding: 'utf8', shell: needsShell('codex') }); return r.status === 0 ? 'codex' : null; }
 export function probeCodex(bin, timeoutSec = 180) {
   if (!bin) return { status: 'missing', reason: 'no codex binary found' };
-  const sh = needsShell(bin); const help = spawnSync(bin, ['exec', '--help'], { encoding: 'utf8', shell: sh }); const h = (help.stdout || '') + (help.stderr || '');
+  const sh = needsShell(bin); const help = spawnSync(qbin(bin, sh), ['exec', '--help'], { encoding: 'utf8', shell: sh }); const h = (help.stdout || '') + (help.stderr || '');
   if (help.error || (help.status !== 0 && !h.trim())) return { status: 'missing', reason: `${bin} exec --help did not run`, bin };
   const auto = /--sandbox/.test(h) ? ['--sandbox', 'workspace-write'] : (/--full-auto/.test(h) ? ['--full-auto'] : null);
   if (!auto) return { status: 'blocked', reason: 'no --full-auto or --sandbox flag in `codex exec --help`, so it cannot write files unattended', bin };
   const dir = mkdtempSync(join(tmpdir(), 'sw-codex-probe-')); const g = spawnSync('git', ['worktree', 'add', '--detach', dir], { encoding: 'utf8' }); const wt = g.status === 0;
   const prompt = 'Probe, do not ask me anything. Write a file named probe.patch in the current folder containing a tiny unified diff, or the single word NOPATCH followed by one line why. Then stop.';
   // The prompt goes in on stdin (`-`): codex is a .cmd wrapper on Windows, a shell splits a long prompt at its spaces.
-  const r = spawnSync(bin, ['exec', ...auto, ...(/--skip-git-repo-check/.test(h) ? ['--skip-git-repo-check'] : []), '-'], { cwd: dir, input: prompt, encoding: 'utf8', timeout: timeoutSec * 1000, shell: sh });
+  const r = spawnSync(qbin(bin, sh), ['exec', ...auto, ...(/--skip-git-repo-check/.test(h) ? ['--skip-git-repo-check'] : []), '-'], { cwd: dir, input: prompt, encoding: 'utf8', timeout: timeoutSec * 1000, shell: sh });
   const out = ((r.stdout || '') + (r.stderr || '')).trim(); const pf = join(dir, 'probe.patch'); const wrote = existsSync(pf) && statSync(pf).size > 0;
   const res = wrote ? { status: 'ok', reason: 'wrote probe.patch unattended', bin } : { status: 'blocked', bin, reason: r.error && r.error.code === 'ETIMEDOUT' ? `did not finish unattended in ${timeoutSec}s` : (out.split('\n').filter(l => /permission|denied|approve|sign.?in|log.?in|auth|expired|quota|sandbox|not allowed|trust/i.test(l)).pop() || out.split('\n').pop() || `exit ${r.status}, no patch written`).slice(0, 200) };
   try { if (wt) spawnSync('git', ['worktree', 'remove', '--force', dir]); rmSync(dir, { recursive: true, force: true }); } catch {}

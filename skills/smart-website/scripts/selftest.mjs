@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Self test for the gates (run it after any change to scripts/: `node scripts/selftest.mjs`). Builds a throwaway project in a temp folder and
 // tries to cheat every door. Every cheat must fail; the honest path must pass. Exit 1 if any expectation is wrong.
-import { utimesSync, mkdtempSync, writeFileSync, mkdirSync, readFileSync, existsSync, rmSync, chmodSync, readdirSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, existsSync, rmSync, chmodSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -142,10 +142,14 @@ r = run('cards.mjs', 'check-pass'); t('check-pass FAILS while the nine proposals
 r = run('cards.mjs', 'decision', '--cmd', 'typeset', '--decision', 'apply', '--auto'); t('a visible change cannot be waved through with --auto', r.status !== 0 && /visible change|Hadi decides/.test(out(r)), out(r));
 r = run('cards.mjs', 'decision', '--cmd', 'optimize', '--decision', 'skip', '--auto'); t('--auto only applies', r.status !== 0, out(r));
 r = run('cards.mjs', 'decision', '--cmd', 'optimize', '--decision', 'apply', '--auto'); t('a proposal with no visible difference needs no card (logged in one line)', r.status === 0 && existsSync(join(dir, 'private/pass/auto-log.md')), out(r));
-for (const c of NINE.filter(x => x !== 'optimize')) { card(`dec-${c}`, `${c}: apply it?`, 'Apply it (Recommended) :: change lands | Skip it :: nothing changes', c === 'delight' ? 'Skip it' : 'Apply it'); run('cards.mjs', 'decision', '--cmd', c, '--decision', c === 'delight' ? 'skip' : 'apply', '--card', `dec-${c}`); }
-w('private/pass/delight.patch', 'diff --git a b\nchanged by a re-run\n'); r = run('cards.mjs', 'check-pass'); t('a decision given for an older patch is refused after a re-run (new patch, new answer)', r.status === 1 && /different patch/.test(out(r)), out(r)); w('private/pass/delight.patch', 'diff --git a b\n');
-{ const pf = join(dir, 'private/pass/delight.patch'); const fut = new Date(Date.now() + 120000); utimesSync(pf, fut, fut); r = run('cards.mjs', 'decision', '--cmd', 'delight', '--decision', 'apply', '--card', 'dec-delight'); t('a card recorded BEFORE the current patch was made cannot answer it', r.status !== 0 && /recorded before/.test(out(r)), out(r)); const back = new Date(); utimesSync(pf, back, back); }
-r = run('cards.mjs', 'decision', '--cmd', 'polish', '--decision', 'apply', '--card', 'dec-delight'); t('one card cannot answer two proposals', r.status !== 0 && /one card per proposal/.test(out(r)), out(r));
+for (const c of NINE.filter(x => x !== 'optimize')) { run('cards.mjs', 'record', '--id', `dec-${c}`, '--cmd', c, '--question', `${c}: apply it?`, '--options', 'Apply it (Recommended) :: change lands | Skip it :: nothing changes', '--answer', c === 'delight' ? 'Skip it' : 'Apply it'); run('cards.mjs', 'decision', '--cmd', c, '--decision', c === 'delight' ? 'skip' : 'apply', '--card', `dec-${c}`); }
+card('no-cmd-card', 'delight: apply it?', 'Apply it (Recommended) :: change lands | Skip it :: nothing changes', 'Apply it');
+r = run('cards.mjs', 'decision', '--cmd', 'delight', '--decision', 'apply', '--card', 'no-cmd-card'); t('a card recorded without --cmd (no passSig) is refused by decision', r.status !== 0 && /passSig|--cmd/.test(out(r)), out(r));
+w('private/pass/delight.patch', 'diff --git a b\nchanged by a re-run\n'); r = run('cards.mjs', 'check-pass'); t('a decision given for an older patch is refused after a re-run (new patch, new answer)', r.status === 1 && /different patch/.test(out(r)), out(r));
+r = run('cards.mjs', 'decision', '--cmd', 'delight', '--decision', 'apply', '--card', 'dec-delight'); t('a card shown for an older patch is refused by decision (passSig mismatch, no mtime heuristic)', r.status !== 0 && /different delight patch/.test(out(r)), out(r));
+w('private/pass/delight.patch', 'diff --git a b\n');
+w('private/pass/delight-after.png', 'changed-picture'); r = run('cards.mjs', 'decision', '--cmd', 'delight', '--decision', 'apply', '--card', 'dec-delight'); t('a card shown for older pictures is refused by decision', r.status !== 0 && /different delight patch/.test(out(r)), out(r)); w('private/pass/delight-after.png', 'b');
+r = run('cards.mjs', 'decision', '--cmd', 'polish', '--decision', 'apply', '--card', 'dec-delight'); t('one card cannot answer another proposal (cmd mismatch)', r.status !== 0 && /recorded for delight|one card per proposal/.test(out(r)), out(r));
 r = run('cards.mjs', 'check-pass'); t('check-pass PASSES once every proposal has its card and decision (applied and skipped are recorded)', r.status === 0 && /delight=skip/.test(out(r)), out(r));
 
 // 14. brief check: padel and open Sundays in a page the brief does not support
@@ -214,35 +218,70 @@ r = run('gate.mjs', 'pages-open', '--approved-quote', 'yes', '--feedback', 'none
 t('pages-open reads its first flag (the quote is not lost)', !/needs Hadi's own words/.test(out(r)), out(r));
 r = run('state.mjs', 'show'); t('/smart-website with no argument: state show names the next command', /Next command: \/smart-website:/.test(out(r)), out(r));
 
-// 21. the export is tied to the build and the commit (export-site.mjs, gate 8, release)
+// 21. the export is built from a clean checkout of HEAD into private/export/, and checks are tied to its digest
 {
-  const ed = join(dir, 'exp'); mkdirSync(join(ed, 'dist'), { recursive: true }); writeFileSync(join(ed, 'dist/index.html'), '<html>v1</html>'); writeFileSync(join(ed, 'AGENTS.md'), 'Stack: astro-static\n');
+  const ed = join(dir, 'exp'); mkdirSync(join(ed, 'src'), { recursive: true }); mkdirSync(join(ed, '.smart-website'), { recursive: true });
+  writeFileSync(join(ed, 'AGENTS.md'), 'Stack: astro-static\n');
+  writeFileSync(join(ed, 'package.json'), JSON.stringify({ name: 'exp', scripts: { prebuild: 'node .smart-website/guard.mjs', build: 'node build.mjs' } }));
+  writeFileSync(join(ed, '.smart-website/guard.mjs'), 'process.exit(process.env.CI ? 0 : 1);\n');
+  writeFileSync(join(ed, 'build.mjs'), "import { cpSync, mkdirSync } from 'node:fs'; mkdirSync('dist', { recursive: true }); cpSync('src/index.html', 'dist/index.html');\n");
+  writeFileSync(join(ed, 'src/index.html'), '<html>v1</html>');
+  writeFileSync(join(ed, '.gitignore'), 'dist\nprivate\n');
   const ex2 = (...a) => spawnSync('node', [join(S, 'export-site.mjs'), ...a], { cwd: ed, encoding: 'utf8' });
   const g2 = (...a) => spawnSync('git', a, { cwd: ed, encoding: 'utf8' });
-  let x = ex2('--verify'); t('export --verify refuses when no export was cut', x.status === 1, out(x));
-  x = ex2('--check', 'checker=pass'); t('export-site cuts a record with a digest', x.status === 0 && JSON.parse(readFileSync(join(ed, 'private/EXPORT.json'), 'utf8')).digest.length === 64, out(x));
-  x = ex2('--verify'); t('export --verify passes on the same build', x.status === 0, out(x));
-  writeFileSync(join(ed, 'dist/index.html'), '<html>v2</html>'); x = ex2('--verify'); t('a build changed after the export was cut FAILS the verify', x.status === 1 && /not the export/.test(out(x)), out(x));
-  x = ex2(); t('a re-cut export resets the check results (they belonged to the old build)', x.status === 0 && !JSON.parse(readFileSync(join(ed, 'private/EXPORT.json'), 'utf8')).checks.checker, out(x));
+  let x = ex2(); t('export refuses when not a git repo (cannot build clean checkout of HEAD)', x.status === 1 && /not a git repository/.test(out(x)), out(x));
+  x = ex2('--verify'); t('export --verify refuses when no export was cut', x.status === 1, out(x));
   if (g2('init', '-q').status === 0) {
-    g2('config', 'user.email', 'a@b.c'); g2('config', 'user.name', 'a'); writeFileSync(join(ed, '.gitignore'), 'dist\nprivate\n'); writeFileSync(join(ed, 'src.txt'), 'one'); g2('add', '-A'); g2('commit', '-q', '-m', 'one');
-    writeFileSync(join(ed, 'src.txt'), 'two'); x = ex2(); t('an export is refused while the source is not committed', x.status === 1 && /not committed/.test(out(x)), out(x));
-    g2('commit', '-qam', 'two'); { const later = new Date(Date.now() + 60000); utimesSync(join(ed, 'src.txt'), later, later); x = ex2(); t('a build older than the committed source is refused (stale build under a new commit)', x.status === 1 && /older than src\.txt/.test(out(x)), out(x)); const now2 = new Date(Date.now() + 120000); utimesSync(join(ed, 'dist/index.html'), now2, now2); } x = ex2(); t('a committed source is exported with its commit', x.status === 0 && JSON.parse(readFileSync(join(ed, 'private/EXPORT.json'), 'utf8')).commit.length === 40, out(x));
-    writeFileSync(join(ed, 'src.txt'), 'three'); g2('commit', '-qam', 'three'); x = ex2('--verify'); t('a new commit after the export FAILS the verify (the export names its commit)', x.status === 1 && /HEAD is/.test(out(x)), out(x));
+    g2('config', 'user.email', 'a@b.c'); g2('config', 'user.name', 'a'); g2('add', '-A'); g2('commit', '-q', '-m', 'v1');
+    writeFileSync(join(ed, 'src/index.html'), '<html>dirty</html>');
+    x = ex2(); t('an export is refused while the source is not committed', x.status === 1 && /not committed/.test(out(x)), out(x));
+    writeFileSync(join(ed, 'src/index.html'), '<html>v1</html>');
+    mkdirSync(join(ed, 'dist'), { recursive: true }); writeFileSync(join(ed, 'dist/index.html'), '<html>STALE-DIST</html>');
+    x = ex2();
+    const rec1 = existsSync(join(ed, 'private/EXPORT.json')) ? JSON.parse(readFileSync(join(ed, 'private/EXPORT.json'), 'utf8')) : null;
+    t('export-site builds from clean HEAD into private/export/ (ignores stale dist/) and records 64-char digest + commit', x.status === 0 && rec1 && rec1.digest.length === 64 && rec1.commit.length === 40 && rec1.exportDir === 'private/export' && readFileSync(join(ed, 'private/export/index.html'), 'utf8') === '<html>v1</html>', out(x));
+    writeFileSync(join(ed, 'dist/index.html'), '<html>TAMPERED-DIST</html>');
+    x = ex2('--verify'); t('export --verify compares against private/export/ (dist/ edits do not affect verified artifact)', x.status === 0, out(x));
+    x = ex2('--record-checks', '--check', 'checker=pass', '--check', 'lighthouse=pass', '--check', 'leftoverSweep=pass', '--check', 'localSearch=pass', '--check', 'contactRoute=pass');
+    const rec1c = JSON.parse(readFileSync(join(ed, 'private/EXPORT.json'), 'utf8'));
+    t('--record-checks ties each check result to the current export digest', x.status === 0 && rec1c.checks.checker && rec1c.checks.checker.status === 'pass' && rec1c.checks.checker.digest === rec1.digest, out(x));
+    x = ex2('--record-checks', '--check', 'fakeCheck=pass', '--digest', '0'.repeat(64));
+    const rec1ign = JSON.parse(readFileSync(join(ed, 'private/EXPORT.json'), 'utf8'));
+    t('a check recorded for another digest is ignored', x.status === 0 && !rec1ign.checks.fakeCheck && /ignored for another digest/.test(out(x)), out(x));
+    writeFileSync(join(ed, 'private/export/index.html'), '<html>TAMPERED-ARTIFACT</html>');
+    x = ex2('--verify'); t('tampering with private/export/ FAILS export --verify', x.status === 1 && /not the export/.test(out(x)), out(x));
+    const rgTamper = spawnSync('node', [join(S, 'gate.mjs'), 'export-check'], { cwd: ed, encoding: 'utf8' });
+    t('gate export-check FAILS when private/export/ is tampered', rgTamper.status === 1 && /private\/export/.test(out(rgTamper)), out(rgTamper));
+    writeFileSync(join(ed, 'src/index.html'), '<html>v2</html>'); g2('commit', '-qam', 'v2');
+    x = ex2('--verify'); t('a new code commit after the export FAILS --verify', x.status === 1 && /HEAD is/.test(out(x)), out(x));
+    x = ex2();
+    const rec2 = JSON.parse(readFileSync(join(ed, 'private/EXPORT.json'), 'utf8'));
+    t('re-cutting on a new commit builds v2 into private/export/ and clears checks from the old digest', x.status === 0 && rec2.digest !== rec1.digest && readFileSync(join(ed, 'private/export/index.html'), 'utf8') === '<html>v2</html>' && !rec2.checks.checker, out(x));
+    // Cheat: inject a check with the OLD digest (or plain string) into EXPORT.json -> gate 8 must reject it
+    rec2.checks = { checker: { status: 'pass', digest: rec1.digest }, leftoverSweep: 'pass', localSearch: { status: 'pass', digest: rec2.digest }, lighthouse: { status: 'pass', digest: rec2.digest }, contactRoute: { status: 'pass', digest: rec2.digest } };
+    writeFileSync(join(ed, 'private/EXPORT.json'), JSON.stringify(rec2, null, 2));
+    const g8 = spawnSync('node', [join(S, 'gate.mjs'), 'done', '8'], { cwd: ed, encoding: 'utf8' });
+    t('gate 8 rejects checks tied to another digest or missing a digest', g8.status === 1 && /checks\.checker/.test(out(g8)) && /checks\.leftoverSweep/.test(out(g8)) && !/checks\.lighthouse/.test(out(g8)), out(g8));
+    const rg2 = spawnSync('node', [join(S, 'gate.mjs'), 'export-check'], { cwd: ed, encoding: 'utf8' });
+    t('a fresh export of the checked-out commit still refuses release without Hadi\'s logged approval of it', rg2.status === 1 && /approval of an export is not logged/.test(out(rg2)) && !/changed after|HEAD is/.test(out(rg2)), out(rg2));
+    writeFileSync(join(ed, 'HANDOFF.md'), 'h'); g2('add', 'HANDOFF.md'); g2('commit', '-qm', 'handoff');
+    const v1 = ex2('--verify'); t('a commit that only adds the hand-off paper does not break the export (sameShip)', v1.status === 0, out(v1));
+    writeFileSync(join(ed, 'src/index.html'), '<html>v3</html>'); g2('commit', '-qam', 'code');
+    const v2 = ex2('--verify'); t('but a commit that changes code does', v2.status === 1, out(v2));
   }
-  const rg = spawnSync('node', [join(S, 'gate.mjs'), 'export-check'], { cwd: ed, encoding: 'utf8' }); t('gate export-check (the release check) names the stale commit', rg.status === 1 && /HEAD is/.test(out(rg)), out(rg));
-  g2('commit', '-q', '--allow-empty', '-m', 'x'); const e2 = ex2(); const rg2 = spawnSync('node', [join(S, 'gate.mjs'), 'export-check'], { cwd: ed, encoding: 'utf8' }); t('a fresh export of the checked-out commit is fine but nothing is released without Hadi\'s logged approval of it', e2.status === 0 && rg2.status === 1 && /approval of an export is not logged/.test(out(rg2)) && !/changed after|HEAD is/.test(out(rg2)), out(e2) + out(rg2)); writeFileSync(join(ed, 'dist/index.html'), '<html>changed</html>'); const rg3 = spawnSync('node', [join(S, 'gate.mjs'), 'export-check'], { cwd: ed, encoding: 'utf8' }); t('and fails when the build output changes after the export', rg3.status === 1 && /changed after the export was cut/.test(out(rg3)), out(rg3));
-  { writeFileSync(join(ed, 'dist/index.html'), '<html>v2</html>'); const e3 = ex2(); writeFileSync(join(ed, 'HANDOFF.md'), 'h'); g2('add', 'HANDOFF.md'); g2('commit', '-qm', 'handoff'); const v1 = ex2('--verify'); t('a commit that only adds the hand-off paper does not break the export', e3.status === 0 && v1.status === 0, out(e3) + out(v1)); writeFileSync(join(ed, 'src.txt'), 'four'); g2('commit', '-qam', 'code'); const v2 = ex2('--verify'); t('but a commit that changes code does', v2.status === 1, out(v2)); }
 }
 
-// 22. run-impeccable.mjs: :pass runs in a THROWAWAY checkout, the project is untouched, no visible difference needs no card (needs Playwright; fake runner)
+// 22. run-impeccable.mjs: :pass runs in a THROWAWAY checkout, the project is untouched, built-output text/attrs/CSS diffing (needs Playwright; fake runner)
 {
   const pw2 = spawnSync('node', ['-e', "require('playwright')"], { cwd: dir, encoding: 'utf8' });
   if (pw2.status !== 0) console.log('SKIP  run-impeccable (playwright is not installed here)');
   else {
     const pd = join(dir, 'passproj'); mkdirSync(join(pd, 'src'), { recursive: true }); mkdirSync(join(pd, 'private'), { recursive: true });
-    writeFileSync(join(pd, 'package.json'), JSON.stringify({ name: 'p', scripts: { build: 'node build.mjs', prebuild: 'node .smart-website/guard.mjs' } })); mkdirSync(join(pd, '.smart-website'), { recursive: true }); writeFileSync(join(pd, '.smart-website/guard.mjs'), 'process.exit(process.env.CI ? 0 : 1);\n'); writeFileSync(join(pd, 'build.mjs'), "import { cpSync, mkdirSync } from 'node:fs'; mkdirSync('dist', { recursive: true }); cpSync('src/index.html', 'dist/index.html');\n");
-    writeFileSync(join(pd, 'src/index.html'), '<html><body>\n<h1 style="color:#111">Hello</h1>\n<!-- note -->\n</body></html>'); writeFileSync(join(pd, 'AGENTS.md'), 'Stack: astro-static\n');
+    writeFileSync(join(pd, 'package.json'), JSON.stringify({ name: 'p', scripts: { build: 'node build.mjs', prebuild: 'node .smart-website/guard.mjs' } })); mkdirSync(join(pd, '.smart-website'), { recursive: true }); writeFileSync(join(pd, '.smart-website/guard.mjs'), 'process.exit(process.env.CI ? 0 : 1);\n');
+    writeFileSync(join(pd, 'build.mjs'), "import { cpSync, mkdirSync, existsSync } from 'node:fs'; mkdirSync('dist/_astro', { recursive: true }); cpSync('src/index.html', 'dist/index.html'); if (existsSync('src/style.css')) cpSync('src/style.css', 'dist/_astro/site.1234abcd.css');\n");
+    writeFileSync(join(pd, 'src/style.css'), '/* base */ body { margin: 0; } .only-mobile { display: none; } @media (max-width: 600px) { .only-mobile { display: block; } }\n');
+    writeFileSync(join(pd, 'src/index.html'), '<html><head><link rel="stylesheet" href="/_astro/site.1234abcd.css"></head><body>\n<h1 style="color:#111">Hello</h1>\n<a href="/contact" aria-label="Contact us" title="Reach out">Call</a>\n<span class="only-mobile">Mobile line</span>\n<!-- note -->\n</body></html>');
+    writeFileSync(join(pd, 'AGENTS.md'), 'Stack: astro-static\n');
     writeFileSync(join(pd, 'fake-runner.mjs'), "import { readFileSync, writeFileSync } from 'node:fs'; const p = readFileSync(process.argv[2], 'utf8'); const f = 'src/index.html'; let h = readFileSync(f, 'utf8'); if (/\\/impeccable typeset/.test(p)) h = h.replace('#111', '#c00'); else h = h.replace('<!-- note -->', '<!-- note 2 -->'); writeFileSync(f, h);\n");
     writeFileSync(join(pd, 'private/tools.json'), JSON.stringify({ seats: { gemini: { ok: true, status: 'ok' }, codex: { ok: true, status: 'ok' } } })); writeFileSync(join(pd, 'private/phase-log.jsonl'), JSON.stringify({ event: 'done', phase: 6 }) + '\n');
     const before = readFileSync(join(pd, 'src/index.html'), 'utf8');
@@ -250,11 +289,29 @@ r = run('state.mjs', 'show'); t('/smart-website with no argument: state show nam
     let x = ri('--cmd', 'delight', '--stage', 'style'); t('run-impeccable refuses a command at a stage it may not run at', x.status !== 0 && /may not run at stage/.test(out(x)), out(x));
     x = ri('--cmd', 'typeset', '--stage', 'pass'); t('a pass runs in a throwaway copy and makes a receipt (ran by the recorded runner)', x.status === 0 && /receipt \d+: impeccable-typeset-pass ok/.test(out(x)), out(x));
     t('the project source is NOT changed by a pass (propose-only)', readFileSync(join(pd, 'src/index.html'), 'utf8') === before);
-    const mt = JSON.parse(readFileSync(join(pd, 'private/pass/typeset.json'), 'utf8')); t('a colour change shows in the pictures, so it needs a card', mt.visible === true && mt.samePictures === false && /#c00/.test(readFileSync(join(pd, 'private/pass/typeset.patch'), 'utf8')), JSON.stringify(mt));
+    const mt = JSON.parse(readFileSync(join(pd, 'private/pass/typeset.json'), 'utf8')); t('a colour change shows in the pictures, so it needs a card (with textChanged/attrsChanged/cssChanged fields)', mt.visible === true && mt.samePictures === false && typeof mt.textChanged === 'boolean' && typeof mt.attrsChanged === 'boolean' && typeof mt.cssChanged === 'boolean' && /#c00/.test(readFileSync(join(pd, 'private/pass/typeset.patch'), 'utf8')), JSON.stringify(mt));
     const rc = JSON.parse(readFileSync(join(pd, 'private/receipts', readdirSync(join(pd, 'private/receipts')).filter(f => /typeset/.test(f)).pop()), 'utf8')); t('the receipt says the script, not the agent, named the runner', rc.ranBy === 'gemini', JSON.stringify(rc.ranBy));
-    { const fr = join(pd, 'fake-runner.mjs'); const keep = readFileSync(fr, 'utf8'); writeFileSync(fr, "import { readFileSync, writeFileSync } from 'node:fs'; const f = 'src/index.html'; writeFileSync(f, readFileSync(f, 'utf8').replace('<!-- note -->', '<style>a:hover{color:red}</style>')); \n"); const xa = ri('--cmd', 'animate', '--stage', 'pass'); const ma = JSON.parse(readFileSync(join(pd, 'private/pass/animate.json'), 'utf8')); t('a hover or motion change the still pictures cannot show still gets a card', xa.status === 0 && ma.samePictures === true && ma.visible === true, JSON.stringify(ma)); writeFileSync(fr, "import { readFileSync, writeFileSync } from 'node:fs'; const f = 'src/index.html'; writeFileSync(f, readFileSync(f, 'utf8').replace('Hello', 'Hello there')); \n"); ri('--cmd', 'distill', '--stage', 'pass'); const md = JSON.parse(readFileSync(join(pd, 'private/pass/distill.json'), 'utf8')); t('a words change in a page file needs a card', md.touchesContent === true && md.visible === true, JSON.stringify(md)); writeFileSync(fr, keep); }
+    {
+      const fr = join(pd, 'fake-runner.mjs'); const keep = readFileSync(fr, 'utf8');
+      // 1) CSS hover change in external stylesheet -> cssChanged: true, visible: true even when screenshots are identical
+      writeFileSync(fr, "import { readFileSync, writeFileSync } from 'node:fs'; writeFileSync('src/style.css', readFileSync('src/style.css', 'utf8') + 'a:hover { color: red; }\\n');\n");
+      const xa = ri('--cmd', 'animate', '--stage', 'pass'); const ma = JSON.parse(readFileSync(join(pd, 'private/pass/animate.json'), 'utf8'));
+      t('a hover CSS rule change the still pictures cannot show sets cssChanged:true and gets a card', xa.status === 0 && ma.samePictures === true && ma.cssChanged === true && ma.visible === true, JSON.stringify(ma));
+      // 2) Link href / aria-label attribute change (visually identical) -> attrsChanged: true, visible: true
+      writeFileSync(fr, "import { readFileSync, writeFileSync } from 'node:fs'; writeFileSync('src/index.html', readFileSync('src/index.html', 'utf8').replace('href=\"/contact\"', 'href=\"/book\"').replace('aria-label=\"Contact us\"', 'aria-label=\"Book now\"'));\n");
+      const xl = ri('--cmd', 'layout', '--stage', 'pass'); const ml = JSON.parse(readFileSync(join(pd, 'private/pass/layout.json'), 'utf8'));
+      t('a link href / aria-* attribute change with identical pictures sets attrsChanged:true and gets a card', xl.status === 0 && ml.samePictures === true && ml.attrsChanged === true && ml.visible === true, JSON.stringify(ml));
+      // 3) Visible text change -> textChanged: true, touchesContent: true, visible: true
+      writeFileSync(fr, "import { readFileSync, writeFileSync } from 'node:fs'; writeFileSync('src/index.html', readFileSync('src/index.html', 'utf8').replace('Hello', 'Hello there'));\n");
+      ri('--cmd', 'distill', '--stage', 'pass'); const md = JSON.parse(readFileSync(join(pd, 'private/pass/distill.json'), 'utf8'));
+      t('a words change in a page file sets textChanged:true and needs a card', md.textChanged === true && md.touchesContent === true && md.visible === true, JSON.stringify(md));
+      // 4) Comment-only HTML + CSS comment/whitespace change -> all three false, visible: false
+      writeFileSync(fr, "import { readFileSync, writeFileSync } from 'node:fs'; writeFileSync('src/index.html', readFileSync('src/index.html', 'utf8').replace('<!-- note -->', '<!-- note 2 -->')); writeFileSync('src/style.css', readFileSync('src/style.css', 'utf8').replace('/* base */', '/* base 2 */'));\n");
+      const xo = ri('--cmd', 'optimize', '--stage', 'pass'); const mo = JSON.parse(readFileSync(join(pd, 'private/pass/optimize.json'), 'utf8'));
+      t('a comment-only HTML/CSS change sets textChanged/attrsChanged/cssChanged false and visible:false', xo.status === 0 && mo.visible === false && mo.samePictures === true && mo.textChanged === false && mo.attrsChanged === false && mo.cssChanged === false, JSON.stringify(mo));
+      writeFileSync(fr, keep);
+    }
     x = ri('--cmd', 'typeset', '--stage', 'pass'); t('re-running a command that already has a proposal needs --reason (nothing is overwritten first)', x.status !== 0 && /--reason/.test(out(x)), out(x));
-    x = ri('--cmd', 'optimize', '--stage', 'pass'); const mo = JSON.parse(readFileSync(join(pd, 'private/pass/optimize.json'), 'utf8')); t('a change nobody can see (a comment) is marked "no card needed"', x.status === 0 && mo.visible === false && mo.samePictures === true, out(x));
     x = spawnSync('node', [join(S, 'cards.mjs'), 'decision', '--cmd', 'optimize', '--decision', 'apply', '--auto'], { cwd: pd, encoding: 'utf8' }); t('and --auto logs it in one line', x.status === 0 && existsSync(join(pd, 'private/pass/auto-log.md')), out(x));
     writeFileSync(join(pd, 'private/tools.json'), JSON.stringify({ seats: { gemini: { ok: false, status: 'blocked', reason: 'x' }, codex: { ok: true, status: 'ok' } } })); x = ri('--cmd', 'typeset', '--stage', 'pass', '--id', 'impeccable-typeset-pass'); t('with Gemini blocked and no fallback decision the runner is refused', x.status !== 0 && /no fallback decision/.test(out(x)), out(x));
     writeFileSync(join(pd, 'private/fallback.json'), JSON.stringify({ runner: 'claude' })); x = ri('--cmd', 'typeset', '--stage', 'pass'); t('a Claude fallback is handed back to the agent with exact steps (exit 3)', x.status === 3 && /--ran-by claude/.test(out(x)), out(x));
@@ -267,6 +324,57 @@ r = run('state.mjs', 'show'); t('/smart-website with no argument: state show nam
   const roof = tv('roofing'), clinic = tv('chiropractic clinic');
   t('a roofing trade does not get clinic claim words (sciatica, dry needling, DC)', !roof.some(x => /^(condition|service):/.test(x)) && !roof.some(x => /^credential:dc$/.test(x)) && roof.includes('sport:padel'), JSON.stringify(roof));
   t('a chiropractic trade loads the health words', clinic.includes('condition:sciatica') && clinic.some(x => /^service:dry needling/.test(x)), JSON.stringify(clinic));
+}
+
+// 24. :pages after pages-open: gate 7 does not re-demand the nine pass receipts or their order, but requires decisions-check.json (ok:true)
+{
+  const pgd = join(dir, 'pagesproj'); mkdirSync(join(pgd, 'private/pass'), { recursive: true });
+  writeFileSync(join(pgd, 'SCOPE.md'), 'Scope: full\n');
+  writeFileSync(join(pgd, 'SITEMAP.json'), JSON.stringify({ pages: [{ slug: '/' }, { slug: '/services' }] }));
+  writeFileSync(join(pgd, 'AGENTS.md'), 'Stack: astro-static\n');
+  const gp = (...a) => spawnSync('node', [join(S, 'gate.mjs'), ...a], { cwd: pgd, encoding: 'utf8' });
+  const sp = (...a) => spawnSync('node', [join(S, 'state.mjs'), ...a], { cwd: pgd, encoding: 'utf8' });
+  // Without pages-open in phase-log, Scope: full STILL demands all 22 receipts on gate 7 (cannot bypass Home :pass by editing SCOPE.md)
+  let x = gp('status'); t('Scope: full WITHOUT pages-open still demands all 22 receipts on gate 7 (including the 9 pass receipts)', /7\. Score and fix loop\s+receipts 0\/22/.test(out(x)), out(x));
+  // Now log pages-open (Home done 0..9, then reopened 4,6,7,8,9 + pages-open event)
+  const logLines = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(ph => JSON.stringify({ event: 'done', phase: ph, backfill: 'seed', predates: '0.6.0' }))
+    .concat([4, 6, 7, 8, 9].map(ph => JSON.stringify({ event: 'reopen', phase: ph, note: 'pages-open' })))
+    .concat([JSON.stringify({ event: 'pages-open', approvedQuote: 'Home approved', feedback: 'looks great' })]);
+  writeFileSync(join(pgd, 'private/phase-log.jsonl'), logLines.join('\n') + '\n');
+  x = gp('status'); t('after pages-open, gate 7 does not re-demand the nine pass receipts (0/9 instead of 0/22)', /7\. Score and fix loop\s+receipts 0\/9/.test(out(x)), out(x));
+  x = gp('done', '7'); t('after pages-open, missing private/pass/decisions-check.json is STILL refused on gate 7', x.status === 1 && /decisions-check\.json/.test(out(x)), out(x));
+  x = gp('done', '6'); t('after pages-open, missing private/pass/decisions-check.json is also refused on gate 6', x.status === 1 && /decisions-check\.json/.test(out(x)), out(x));
+  writeFileSync(join(pgd, 'private/pass/decisions-check.json'), JSON.stringify({ ok: false }));
+  x = gp('done', '7'); t('after pages-open, decisions-check.json with ok:false is refused', x.status === 1 && /decisions-check\.json/.test(out(x)), out(x));
+  writeFileSync(join(pgd, 'private/pass/decisions-check.json'), JSON.stringify({ ok: true }));
+  x = gp('done', '7'); t('after pages-open with decisions-check.json ok:true, gate 7 never asks for pass receipts or pass order', !/decisions-check\.json|impeccable-typeset-pass|pass-decisions|pass order/.test(out(x)), out(x));
+  // state.mjs show should not tell the user to run :pass on phase 7 after pages-open
+  writeFileSync(join(pgd, 'private/phase-log.jsonl'), logLines.concat([JSON.stringify({ event: 'done', phase: 4 }), JSON.stringify({ event: 'done', phase: 6 })]).join('\n') + '\n');
+  mkdirSync(join(pgd, 'private/receipts'), { recursive: true });
+  writeFileSync(join(pgd, 'private/receipts/001-smart-website-score.json'), JSON.stringify({ id: 'score-1', status: 'ok' }));
+  x = sp('show'); t('state.mjs show does not prompt :pass on phase 7 after pages-open', /Next command: \/smart-website:score/.test(out(x)) && !/\/smart-website:pass/.test(out(x)), out(x));
+}
+
+// 25. probe-gemini.mjs runnerSpec: -y fallback, --yolo, missing auto flag, and path with spaces
+{
+  const rsd = join(dir, 'rs dir with spaces'); mkdirSync(rsd, { recursive: true });
+  const ext = process.platform === 'win32' ? '.cmd' : '.sh';
+  const mkFake = (name, helpLines) => {
+    const p = join(rsd, name + ext);
+    if (process.platform === 'win32') writeFileSync(p, `@echo off\r\nif "%~1"=="--help" (\r\n${helpLines.map(l => `  echo ${l}`).join('\r\n')}\r\n  exit /b 0\r\n)\r\n`);
+    else { writeFileSync(p, `#!/bin/sh\nif [ "$1" = "--help" ]; then\n${helpLines.map(l => `  echo "${l}"`).join('\n')}\n  exit 0\nfi\n`); chmodSync(p, 0o755); }
+    return p;
+  };
+  const binY = mkFake('gem-y', ['  -p  non-interactive prompt', '  -y  auto-approve']);
+  const binYolo = mkFake('gem-yolo', ['  --prompt  non-interactive prompt', '  --yolo  auto-approve']);
+  const binNoAuto = mkFake('gem-noauto', ['  -p  non-interactive prompt']);
+  const evalRS = binPath => {
+    const r0 = spawnSync('node', ['--input-type=module', '-e', `import { runnerSpec } from ${JSON.stringify('file:///' + join(S, 'probe-gemini.mjs').replace(/\\/g, '/'))}; console.log(JSON.stringify(runnerSpec('gemini', ${JSON.stringify(binPath)}, ${JSON.stringify(join(rsd, 'prompt file.md'))}, 'hi')));`], { cwd: dir, encoding: 'utf8' });
+    try { return JSON.parse(r0.stdout.trim()); } catch { return { parseErr: out(r0) }; }
+  };
+  const sY = evalRS(binY); t('runnerSpec accepts -y fallback (including binary in a path with spaces)', !sY.error && Array.isArray(sY.args) && sY.args.includes('-y') && sY.args.includes('-p'), JSON.stringify(sY));
+  const sYolo = evalRS(binYolo); t('runnerSpec accepts --yolo', !sYolo.error && Array.isArray(sYolo.args) && sYolo.args.includes('--yolo') && sYolo.args.includes('--prompt'), JSON.stringify(sYolo));
+  const sNo = evalRS(binNoAuto); t('runnerSpec refuses a binary with no auto-approve flag', !!sNo.error && /auto-approve/.test(sNo.error), JSON.stringify(sNo));
 }
 
 rmSync(dir, { recursive: true, force: true });

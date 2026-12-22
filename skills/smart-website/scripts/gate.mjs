@@ -16,7 +16,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { registryProblem } from './registry.mjs';
-import { digestDir, buildDirName, gitHead, sameShip } from './export-lib.mjs';
+import { EXPORT_DIR, digestDir, buildDirName, gitHead, sameShip } from './export-lib.mjs';
 import { stateProblems, readState } from './state.mjs';
 import { PASS_ORDER } from './registry.mjs';
 import { replyProblems } from './check-reply.mjs';
@@ -47,6 +47,8 @@ const lastNum = (d, re) => Math.max(0, ...files(d, re).map(f => Number((f.match(
 const commit = () => { const r = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }); return r.status === 0 ? r.stdout.trim() : 'no-git'; };
 // Home first is the DEFAULT order for every project (v0.6.0): gates cover Home until Hadi approves it with the client's feedback in hand (`gate.mjs pages-open`), then the other pages.
 const homeFirst = () => !/Scope:\s*full/i.test(ex('SCOPE.md') ? readFileSync('SCOPE.md', 'utf8') : '');
+// After `gate.mjs pages-open`, Home has already finished gates 0-9 (including its :pass); gates 6-9 now run for the new pages only.
+const pagesOpened = () => !homeFirst() && readLog().some(e => e.event === 'pages-open');
 const inScope = pgs => homeFirst() ? pgs.filter(p => !p.slug || /^\/?(home)?\/?$/.test(p.slug)) : pgs;
 const pages = () => { const sm = json('SITEMAP.json'); return sm && Array.isArray(sm.pages) && inScope(sm.pages).length ? inScope(sm.pages).map(p => ((p.slug || 'home').replace(/^\/|\/$/g, '') || 'home').replace(/\//g, '-')) : ['home']; };
 const lastRound = () => lastNum('private', /^score-\d+\.md$/);
@@ -63,7 +65,7 @@ function required(n) {
     case 4: return L === 'base' ? ['website-pass', 'slots-validated', 'content-check'] : ['sitemap-builder', 'website-pass', 'rhythm', 'content-check'];
     case 5: return L === 'base' ? ['brief-check-mock', 'approval'] : ['mock-images', 'assets', 'brief-check-mock', 'approval'];
     case 6: return L === 'base' ? ['build', 'lint-tokens'] : [...layoutShapes(), 'impeccable-design-home', ...(homeFirst() ? [] : ['impeccable-design-pages']), 'impeccable-extract-home', 'build', 'lint-tokens'];
-    case 7: { const n7 = lastRound() || 1; return [`detect-${n7}`, `audit-page-${n7}`, `critique-${n7}`, `score-${n7}`, `check-rhythm-${n7}`, `check-buttons-${n7}`, `lint-tokens-${n7}`, `check-links-${n7}`, 'impeccable-critique-prepass', 'impeccable-detect-prepass', 'impeccable-audit-prepass', 'brief-check-prepass', ...PASS_ORDER.map(c => `impeccable-${c}-pass`), 'pass-decisions']; }
+    case 7: { const n7 = lastRound() || 1; const base7 = [`detect-${n7}`, `audit-page-${n7}`, `critique-${n7}`, `score-${n7}`, `check-rhythm-${n7}`, `check-buttons-${n7}`, `lint-tokens-${n7}`, `check-links-${n7}`, 'brief-check-prepass']; return pagesOpened() ? base7 : [...base7, 'impeccable-critique-prepass', 'impeccable-detect-prepass', 'impeccable-audit-prepass', ...PASS_ORDER.map(c => `impeccable-${c}-pass`), 'pass-decisions']; }
     case 8: return ['impeccable-polish-finish', 'impeccable-harden-finish', 'impeccable-clarify-finish', 'brief-check-clarify', 'lint-tokens-final', 'check-links-final', 'checker', 'lighthouse', 'contact-test', 'export'];
     case 9: return ['handoff', 'brief-check-handoff', 'brief-coverage', 'content-check-final'];
     default: return [];
@@ -176,6 +178,7 @@ function verify(n) {
       }
     }
   }
+  if (n >= 6 && pagesOpened()) { const dc = json('private/pass/decisions-check.json'); if (!dc || dc.ok !== true) bad.push('Home :pass completion record private/pass/decisions-check.json is missing or not ok: true (Home must have finished its :pass before pages can clear gates 6-9)'); }
   if (n === 6) {
     const ag6 = ex('AGENTS.md') ? readFileSync('AGENTS.md', 'utf8') : ''; const stk = ((ag6.match(/^\s*(?:\*\*)?Stack(?:\*\*)?:\s*`?([\w-]+)/im) || [])[1] || 'astro-static').toLowerCase(); const bo = ((ag6.match(/^\s*(?:\*\*)?Build output(?:\*\*)?:\s*`?([\w./-]+)/im) || [])[1] || (stk === 'nextjs-static' ? 'out' : stk === 'plain-html' ? '.' : 'dist')).replace(/\/$/, '');
     if (!ex(join(bo, 'index.html'))) bad.push(`no build output ${bo}/index.html for stack ${stk} (set "Build output:" in AGENTS.md if it differs)`);
@@ -191,11 +194,13 @@ function verify(n) {
       for (const d of ['colour rhythm', 'spacing', 'type', 'card consistency', 'state coverage']) { const m = txt.match(new RegExp('Cohesion[ :|-]+' + d + '\\s*\\|\\s*(\\d+(?:\\.\\d+)?)', 'i')); if (!m) bad.push(`score file has no "Cohesion ${d} | <score> | evidence" line`); else if (Number(m[1]) < 8) bad.push(`Cohesion ${d} is ${m[1]}; ship threshold is 8`); }
     }
     { const rn = Math.max(0, ...sc.map(f => Number(f.match(/\d+/)[0]))); const dj = json(`private/detect-${rn}.json`); if (!dj || !Array.isArray(dj.findings)) bad.push(`private/detect-${rn}.json missing or has no findings[] (impeccable detect output; each finding { id, status: fixed|accepted, reason })`); else for (const f of dj.findings) { if (!['fixed', 'accepted'].includes(f.status)) bad.push(`detect finding ${f.id}: not fixed and not accepted`); else if (f.status === 'accepted' && !f.reason) bad.push(`detect finding ${f.id}: accepted without a written reason`); } }
-    { const firstSeq = id => { const r = receipts().find(x => x.id === id && x.status === 'ok' && !registryProblem(x)); return r ? r.seq : -1; }; for (const [a, why] of [['impeccable-critique-prepass', 'the pre-pass review'], ['brief-check-prepass', 'the brief check']]) { const fa = firstSeq(a), ft = firstSeq('impeccable-typeset-pass'); if (fa > -1 && ft > -1 && fa > ft) bad.push(`${why}: "${a}" must come before "impeccable-typeset-pass" (receipt order is checked)`); } } // the FIRST run counts: :pages re-runs the brief check later and that is fine
-    for (let i = 1; i < PASS_ORDER.length; i++) bad.push(...orderBad(`impeccable-${PASS_ORDER[i - 1]}-pass`, `impeccable-${PASS_ORDER[i]}-pass`, 'the pass order'));
+    if (!pagesOpened()) {
+      const firstSeq = id => { const r = receipts().find(x => x.id === id && x.status === 'ok' && !registryProblem(x)); return r ? r.seq : -1; }; for (const [a, why] of [['impeccable-critique-prepass', 'the pre-pass review'], ['brief-check-prepass', 'the brief check']]) { const fa = firstSeq(a), ft = firstSeq('impeccable-typeset-pass'); if (fa > -1 && ft > -1 && fa > ft) bad.push(`${why}: "${a}" must come before "impeccable-typeset-pass" (receipt order is checked)`); }
+      for (let i = 1; i < PASS_ORDER.length; i++) bad.push(...orderBad(`impeccable-${PASS_ORDER[i - 1]}-pass`, `impeccable-${PASS_ORDER[i]}-pass`, 'the pass order'));
+    }
     if (last && ex(last)) { const r = json(last); const f = r && r.floor ? Object.entries(r.floor).filter(([, v]) => v === 'FAIL').map(([k]) => k) : ['unreadable report']; if (f.length) bad.push('audit Floor failures: ' + f.join(', ')); }
   }
-  if (n === 8) { bad.push(...orderBad('impeccable-clarify-finish', 'brief-check-clarify', 'clarify may reword but not add a claim, so the brief check runs AFTER it'), ...orderBad('impeccable-harden-finish', 'impeccable-clarify-finish', 'harden comes before clarify')); if (!files('private/export-shots', /\.png$/i).length) bad.push('private/export-shots/ has no screenshots of the exact export'); const e = json('private/EXPORT.json'); if (!e || !e.digest) bad.push('private/EXPORT.json is missing or has no digest: cut it with `node scripts/export-site.mjs` (it hashes the real build output and names the commit)'); else { bad.push(...exportProblems(e)); } if (e && e.digest) for (const k of ['checker', 'leftoverSweep', 'localSearch', 'lighthouse', 'contactRoute']) if (!e.checks || e.checks[k] !== 'pass') bad.push(`EXPORT.json checks.${k} is not "pass"`); }
+  if (n === 8) { bad.push(...orderBad('impeccable-clarify-finish', 'brief-check-clarify', 'clarify may reword but not add a claim, so the brief check runs AFTER it'), ...orderBad('impeccable-harden-finish', 'impeccable-clarify-finish', 'harden comes before clarify')); if (!files('private/export-shots', /\.png$/i).length) bad.push('private/export-shots/ has no screenshots of the exact export'); const e = json('private/EXPORT.json'); if (!e || !e.digest) bad.push('private/EXPORT.json is missing or has no digest: cut it with `node scripts/export-site.mjs` (it builds a clean checkout of HEAD into private/export/)'); else { bad.push(...exportProblems(e)); } if (e && e.digest) for (const k of ['checker', 'leftoverSweep', 'localSearch', 'lighthouse', 'contactRoute']) { const ck = e.checks && e.checks[k]; if (!ck || typeof ck !== 'object' || ck.status !== 'pass' || ck.digest !== e.digest) bad.push(`EXPORT.json checks.${k} is not "pass" for export digest ${String(e.digest).slice(0, 12)}`); } }
   if (n === 9) {
     { const e9 = json('private/EXPORT.json'); if (!e9 || !e9.digest) bad.push('private/EXPORT.json is missing: cut it with node scripts/export-site.mjs'); else bad.push(...exportProblems(e9)); }
     need('HANDOFF.md', 200); const ho = ex('HANDOFF.md') ? readFileSync('HANDOFF.md', 'utf8') : '';
@@ -212,12 +217,18 @@ function verify(n) {
 
 const RED = s => `\x1b[31m${s}\x1b[0m`, YEL = s => `\x1b[33m${s}\x1b[0m`;
 const approvedFiles = n => n === 3 && lane() === 'base' ? [] : n === 9 ? files('private/export-shots', /\.(png|jpe?g)$/i).map(f => 'private/export-shots/' + f) : n === 3 ? ['private/style-sheet.png'] : n === 5 ? [...files('private/mocks', /\.(png|jpe?g)$/i).map(f => 'private/mocks/' + f), ...files('private/populated', /\.(png|jpe?g)$/i).map(f => 'private/populated/' + f), ...files('private/sbs', /\.(png|jpe?g)$/i).map(f => 'private/sbs/' + f), ...files('private', /^rhythm-strip\.(png|jpe?g)$/i).map(f => 'private/' + f)] : [];
-// The export record must describe the build output that is on disk now and the commit that is checked out (v0.6.0: approval is tied to one exact export).
+// The export record must describe the export artifact in private/export/ and the commit that is checked out (v0.6.1: built from a clean checkout of HEAD).
 function exportProblems(e) {
-  const out = []; const cur = digestDir(e.buildDir || buildDirName());
-  if (!cur || !cur.files) out.push(`the build output ${e.buildDir || buildDirName()}/ is gone; the export it described cannot be verified`);
-  else if (cur.digest !== e.digest) out.push(`the build output changed after the export was cut (digest ${cur.digest.slice(0, 12)} now, ${String(e.digest).slice(0, 12)} recorded). Run \`node scripts/export-site.mjs\` again and re-run the checks on that export`);
-  const head = gitHead(); if (head && e.commit && e.commit !== 'no-git' && !sameShip(e.commit, head)) out.push(`HEAD is ${head.slice(0, 10)} but the export was cut from ${String(e.commit).slice(0, 10)}; cut the export again from the commit you are releasing`);
+  const out = [];
+  if (e.exportDir && e.exportDir !== EXPORT_DIR) out.push(`EXPORT.json points to "${e.exportDir}" instead of ${EXPORT_DIR}/; cut the export again with \`node scripts/export-site.mjs\``);
+  const cur = digestDir(EXPORT_DIR);
+  if (!cur || !cur.files) out.push(`the export artifact ${EXPORT_DIR}/ is gone; cut it again with \`node scripts/export-site.mjs\``);
+  else if (cur.digest !== e.digest) out.push(`the export artifact ${EXPORT_DIR}/ changed after the export was cut (digest ${cur.digest.slice(0, 12)} now, ${String(e.digest).slice(0, 12)} recorded). Run \`node scripts/export-site.mjs\` again and re-run the checks on that export`);
+  const head = gitHead();
+  if (head) {
+    if (!e.commit || e.commit === 'no-git') out.push(`EXPORT.json has no real git commit while this is a git repo; cut the export again with \`node scripts/export-site.mjs\``);
+    else if (!sameShip(e.commit, head)) out.push(`HEAD is ${head.slice(0, 10)} but the export was cut from ${String(e.commit).slice(0, 10)}; cut the export again from the commit you are releasing`);
+  }
   return out;
 }
 // Full verification of a phase that was logged done: files, receipts, approved hashes.
@@ -225,7 +236,11 @@ function verifyDone(i, e) {
   if (e.backfill) return []; // backfilled: nothing to verify, and status and phase 9 say so
   const b = verify(i);
   b.push(...verifyReceipts(i));
-  if (e.exportDigest) { const x = json('private/EXPORT.json'); if (!x || x.digest !== e.exportDigest) b.push(`the export changed after Hadi approved it (approved ${String(e.exportDigest).slice(0, 12)}, now ${x && x.digest ? String(x.digest).slice(0, 12) : 'none'}); get a new yes on the new export`); }
+  if (e.exportDigest) {
+    const x = json('private/EXPORT.json'); const cur = digestDir(EXPORT_DIR);
+    if (!x || x.digest !== e.exportDigest) b.push(`the export changed after Hadi approved it (approved ${String(e.exportDigest).slice(0, 12)}, now ${x && x.digest ? String(x.digest).slice(0, 12) : 'none'}); get a new yes on the new export`);
+    else if (!cur || cur.digest !== e.exportDigest) b.push(`the export artifact ${EXPORT_DIR}/ does not match what Hadi approved (approved ${String(e.exportDigest).slice(0, 12)}, on disk ${cur ? cur.digest.slice(0, 12) : 'none'}); cut a new export and get a new yes`);
+  }
   if (e.approvedHashes) for (const [f, h] of Object.entries(e.approvedHashes)) { if (!ex(f)) b.push(`approved file ${f} is gone`); else if (sha(f) !== h) b.push(`${f} changed after Hadi approved it; the yes covered the older version. Get a new yes and re-run done ${i}`); }
   return b;
 }
@@ -300,6 +315,7 @@ if (cmd === 'status') {
   const q = flag('--approved-quote'); const m = doneMap(); const bad = [];
   if (!m[9]) bad.push('Home is not finished: gate 9 (handoff) is not logged done. Home first, then the other pages');
   else { const b = verifyDone(9, m[9]); if (b.length) bad.push('gate 9 is no longer valid: ' + b[0]); }
+  { const dc = json('private/pass/decisions-check.json'); if (!dc || dc.ok !== true) bad.push('Home :pass is not recorded complete (private/pass/decisions-check.json missing or not ok: true)'); }
   if (!q) bad.push('needs Hadi\'s own words that Home is approved with the client\'s feedback in hand: --approved-quote "<his words>" --feedback "<what the client said, or none yet>"');
   else if (/\b(hold|pause|don.t do anything|do nothing|not yet|stop)\b/i.test(q)) bad.push('the quoted words contain a hold; get a clean yes first');
   if (!flag('--feedback')) bad.push('needs --feedback "<the client\'s feedback on Home>" (write "none yet" only if Hadi says so)');
