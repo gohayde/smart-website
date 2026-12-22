@@ -9,6 +9,9 @@
 // Cards live in private/cards/<id>.json. Hadi approves pictures only; a card may show a picture, never a file.
 import { existsSync, readFileSync, writeFileSync, mkdirSync, appendFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { createHash } from 'node:crypto';
+// A decision belongs to ONE patch and its pictures: a re-run that produces a different patch needs a new answer.
+const passSig = c => { const h = createHash('sha256'); for (const f of [`private/pass/${c}.patch`, `private/pass/${c}-before.png`, `private/pass/${c}-after.png`, `private/pass/${c}-before-390.png`, `private/pass/${c}-after-390.png`]) h.update(f.split('/').pop().replace(c, '') + ':' + (existsSync(f) ? createHash('sha256').update(readFileSync(f)).digest('hex') : 'none') + ';'); return h.digest('hex'); };
 import { PASS_ORDER } from './registry.mjs';
 const [cmd, ...rest] = process.argv.slice(2);
 const flag = (n, d) => { const i = rest.indexOf(n); return i > -1 && rest[i + 1] !== undefined && !String(rest[i + 1]).startsWith('--') ? rest[i + 1] : d; };
@@ -46,16 +49,17 @@ if (cmd === 'record') {
     const m = jr(`private/pass/${c}.json`); if (!m) die(`private/pass/${c}.json is missing: run-impeccable.mjs makes it`);
     if (m.visible !== false) die(`${c} is a visible change (${m.touchesContent ? 'it touches content words' : m.buildOk === false ? 'the patch does not build' : 'the pictures differ'}). Hadi decides it by card, not --auto`);
     if (d !== 'apply') die('--auto is only for a proposal with no visible change, and it is applied');
-    const f0 = 'private/pass/decisions.json'; const o0 = jr(f0) || {}; o0[c] = { decision: 'apply', auto: true, card: null, at: new Date().toISOString() }; wj(f0, o0);
+    const f0 = 'private/pass/decisions.json'; const o0 = jr(f0) || {}; o0[c] = { decision: 'apply', auto: true, card: null, sig: passSig(c), at: new Date().toISOString() }; wj(f0, o0);
     appendFileSync('private/pass/auto-log.md', `- ${new Date().toISOString().slice(0, 10)} ${c}: no visible difference (pictures identical, no content change), applied without a card\n`);
     console.log(`pass decision: ${c} = apply (auto: no visible difference, logged in private/pass/auto-log.md)`); process.exit(0);
   }
   const cf = jr(`private/cards/${card}.json`); if (!cf || !cf.answer) die(`no answered card private/cards/${card}.json. Ask the card, record it, then log the decision`);
-  const f = 'private/pass/decisions.json'; const o = jr(f) || {}; o[c] = { decision: d, card, at: new Date().toISOString() }; wj(f, o); console.log(`pass decision: ${c} = ${d}`);
+  const f = 'private/pass/decisions.json'; const o = jr(f) || {}; for (const [k, v] of Object.entries(o)) if (k !== c && v.card === card) die(`card ${card} already answered ${k}: one card per proposal`); o[c] = { decision: d, card, sig: passSig(c), at: new Date().toISOString() }; wj(f, o); console.log(`pass decision: ${c} = ${d}`);
 } else if (cmd === 'check-pass') {
   const o = jr('private/pass/decisions.json') || {}; const bad = [];
   for (const c of PASS_ORDER) {
     if (!o[c]) { bad.push(`no decision for ${c} (one card per proposal: apply, skip or change)`); continue; }
+    if (o[c].sig !== passSig(c)) { bad.push(`${c}: the decision was given for a different patch or pictures than the ones on disk now; ask the card again for this patch`); continue; }
     if (o[c].auto) { const m = jr(`private/pass/${c}.json`); if (!m || m.visible !== false) bad.push(`${c}: logged as auto but private/pass/${c}.json does not say "no visible change"; it needs a card`); }
     else if (!jr(`private/cards/${o[c].card}.json`)) bad.push(`${c}: card ${o[c].card} is missing`);
     if (!existsSync(`private/pass/${c}.patch`)) bad.push(`${c}: private/pass/${c}.patch is missing`);

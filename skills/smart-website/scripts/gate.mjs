@@ -22,7 +22,7 @@ import { PASS_ORDER } from './registry.mjs';
 import { replyProblems } from './check-reply.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const cohesion = mode => { const r = spawnSync('node', [join(HERE, 'check-cohesion.mjs'), mode], { encoding: 'utf8' }); if (r.status === 0) return []; const l = (r.stdout || '').split('\n').filter(x => x.startsWith('- ')).map(x => x.slice(2)); return l.length ? l : [`check-cohesion ${mode} crashed or printed nothing (exit ${r.status}): ${(r.stderr || '').split('\n').find(Boolean) || 'no message'}. A crashed check is a failed check`]; };
-const [cmd, p, ...rest] = process.argv.slice(2);
+const [cmd, p, ...rest0] = process.argv.slice(2); const rest = p && String(p).startsWith('--') ? [p, ...rest0] : rest0; // a command with flags only (pages-open) must not lose its first flag
 const flag = (n, d) => { const i = rest.indexOf(n); return i > -1 && rest[i + 1] !== undefined && !String(rest[i + 1]).startsWith('--') ? rest[i + 1] : d; };
 const LOG = 'private/phase-log.jsonl';
 const readLog = () => existsSync(LOG) ? readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : [];

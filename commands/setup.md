@@ -8,7 +8,7 @@ Run every `node scripts/...` line from the project root; the scripts sit in the 
 
 ## What it does
 1. Pins the skill version, installs the gate doors, runs the selftest, and tests every tool. Gemini gets a REAL unattended test in a throwaway worktree, not only `--version`.
-2. If Gemini is not ok, asks ONE fallback card now (Gemini, then Codex, then Claude) and records the answer, so nobody finds out mid-build who runs the Impeccable pass.
+2. (Plain truth, say it on the card: if the fallback is **Claude**, `run-impeccable.mjs` cannot drive Claude itself. It prints the exact manual steps and stops with exit 3, and Claude then does the throwaway-copy work by hand and makes the receipt with `--ran-by claude`. Gemini and Codex run unattended. This is slower and has less proof, so prefer Codex.) If Gemini is not ok, asks ONE fallback card now (Gemini, then Codex, then Claude) and records the answer, so nobody finds out mid-build who runs the Impeccable pass.
 3. Writes the project rules: Stack line, the brief rule in AGENTS.md and CLAUDE.md, the readable preview name, the go-live flip steps.
 
 ## The gate it opens
