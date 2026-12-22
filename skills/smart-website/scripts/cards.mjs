@@ -59,6 +59,7 @@ if (cmd === 'record') {
   const o = jr('private/pass/decisions.json') || {}; const bad = [];
   for (const c of PASS_ORDER) {
     if (!o[c]) { bad.push(`no decision for ${c} (one card per proposal: apply, skip or change)`); continue; }
+    if (o[c].decision === 'change') { bad.push(`${c}: "change it" is not final; re-run with --reason, get a new card and record apply or skip`); continue; }
     if (o[c].sig !== passSig(c)) { bad.push(`${c}: the decision was given for a different patch or pictures than the ones on disk now; ask the card again for this patch`); continue; }
     if (o[c].auto) { const m = jr(`private/pass/${c}.json`); if (!m || m.visible !== false) bad.push(`${c}: logged as auto but private/pass/${c}.json does not say "no visible change"; it needs a card`); }
     else if (!jr(`private/cards/${o[c].card}.json`)) bad.push(`${c}: card ${o[c].card} is missing`);

@@ -33,7 +33,7 @@ Every question is ONE button card (2 to 4 options, my pick first and marked (Rec
 
 - `final-look`: the final screens of the exact export. Options: Approve this version (Recommended) / Change something.
 - `client-look-ok`: "Does the client say the look and wording are OK?" Ask now (Recommended) / Leave it for later / Not needed.
-- `client-review-consent`: "Do we have the client's consent to show his reviews?" Ask him now (Recommended) / Leave it for later / Not needed.
+- `client-review-consent`: "Do we have the client's consent to show the reviews?" Ask now (Recommended) / Leave it for later / Not needed.
 - One card per REAL open item, read from `private/brief-form.json` (assumed facts), `private/content-check-final.json` (rows left open) and `content/reviews.json` (reviews without consent). Examples of the pattern, never a fixed list: review consent, the enquiry email, hours that differ between the form and Google. Each is its own card: Ask the client now (Recommended) / Leave it for later / Not needed. Use the business name or "the client", never a person's name or gender. An item that is not open for this client is not asked.
 - `whats-next`: "What next?" Final pre-launch check (Recommended) / Design tweaks / Done.
 

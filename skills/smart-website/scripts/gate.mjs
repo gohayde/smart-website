@@ -280,7 +280,7 @@ if (cmd === 'status') {
   if (!ex(LOG)) { const g = spawnSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }); if (g.status === 0) { const root = resolve(process.cwd(), g.stdout.trim(), '..'); if (existsSync(join(root, LOG))) process.chdir(root); } }
   // Enforced at the doors: run by the pre-push hook, the `prebuild` script and before merge (see scripts/install-hooks.mjs).
   const door = p; const m = doneMap(); const miss = [];
-  const need = door === 'merge' ? 9 : (lane() === 'base' ? 5 : 6);
+  const need = door === 'merge' ? 10 : (lane() === 'base' ? 5 : 6);
   if (door === 'build' && (process.env.CI || process.env.CF_PAGES)) { console.log('guard build: running in CI (private/ is not there). The merge door (gate.mjs guard merge) is the enforcement; skipping here'); process.exit(0); }
   for (let i = 0; i < need; i++) { if (!m[i]) { miss.push(`phase ${i} (${NAMES[i]}) is not logged done`); continue; } const b = verifyDone(i, m[i]); if (b.length) miss.push(`phase ${i}: ${b[0]}`); }
   if (door === 'merge') for (const [i, e] of Object.entries(m)) if (e.backfill && !e.predates) miss.push(`phase ${i} is BACKFILLED, NOT VERIFIED`);
@@ -293,7 +293,7 @@ if (cmd === 'status') {
 } else if (cmd === 'export-check') {
   // The release check on its own (CI can run it): does the build on disk match the export record and the checked-out commit?
   const e = json('private/EXPORT.json'); const bad = !e || !e.digest ? ['private/EXPORT.json is missing: cut it with node scripts/export-site.mjs'] : exportProblems(e);
-  const m9 = doneMap()[9]; if (m9 && m9.exportDigest && e && e.digest !== m9.exportDigest) bad.push(`the export is not the one Hadi approved (approved ${String(m9.exportDigest).slice(0, 12)}, now ${String(e.digest).slice(0, 12)})`);
+  const m9 = doneMap()[9]; if (!m9 || !m9.exportDigest) bad.push('Hadi\'s approval of an export is not logged (gate 9 done with the export digest): nothing is approved for release'); else if (e && e.digest !== m9.exportDigest) bad.push(`the export is not the one Hadi approved (approved ${String(m9.exportDigest).slice(0, 12)}, now ${String(e.digest).slice(0, 12)})`);
   if (bad.length) { console.log('EXPORT CHECK FAIL\n- ' + bad.join('\n- ')); process.exit(1); } console.log('export check ok: ' + e.digest.slice(0, 12));
 } else if (cmd === 'pages-open') {
   // Home first is the default. The rest of the site starts only when Hadi approved Home WITH the client's feedback in hand.
