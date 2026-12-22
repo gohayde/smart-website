@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Self test for the gates (run it after any change to scripts/: `node scripts/selftest.mjs`). Builds a throwaway project in a temp folder and
 // tries to cheat every door. Every cheat must fail; the honest path must pass. Exit 1 if any expectation is wrong.
-import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, existsSync, rmSync, chmodSync, readdirSync } from 'node:fs';
+import { utimesSync, mkdtempSync, writeFileSync, mkdirSync, readFileSync, existsSync, rmSync, chmodSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -226,7 +226,7 @@ r = run('state.mjs', 'show'); t('/smart-website with no argument: state show nam
   if (g2('init', '-q').status === 0) {
     g2('config', 'user.email', 'a@b.c'); g2('config', 'user.name', 'a'); writeFileSync(join(ed, '.gitignore'), 'dist\nprivate\n'); writeFileSync(join(ed, 'src.txt'), 'one'); g2('add', '-A'); g2('commit', '-q', '-m', 'one');
     writeFileSync(join(ed, 'src.txt'), 'two'); x = ex2(); t('an export is refused while the source is not committed', x.status === 1 && /not committed/.test(out(x)), out(x));
-    g2('commit', '-qam', 'two'); x = ex2(); t('a committed source is exported with its commit', x.status === 0 && JSON.parse(readFileSync(join(ed, 'private/EXPORT.json'), 'utf8')).commit.length === 40, out(x));
+    g2('commit', '-qam', 'two'); { const later = new Date(Date.now() + 60000); utimesSync(join(ed, 'src.txt'), later, later); x = ex2(); t('a build older than the committed source is refused (stale build under a new commit)', x.status === 1 && /older than src\.txt/.test(out(x)), out(x)); const now2 = new Date(Date.now() + 120000); utimesSync(join(ed, 'dist/index.html'), now2, now2); } x = ex2(); t('a committed source is exported with its commit', x.status === 0 && JSON.parse(readFileSync(join(ed, 'private/EXPORT.json'), 'utf8')).commit.length === 40, out(x));
     writeFileSync(join(ed, 'src.txt'), 'three'); g2('commit', '-qam', 'three'); x = ex2('--verify'); t('a new commit after the export FAILS the verify (the export names its commit)', x.status === 1 && /HEAD is/.test(out(x)), out(x));
   }
   const rg = spawnSync('node', [join(S, 'gate.mjs'), 'export-check'], { cwd: ed, encoding: 'utf8' }); t('gate export-check (the release check) names the stale commit', rg.status === 1 && /HEAD is/.test(out(rg)), out(rg));

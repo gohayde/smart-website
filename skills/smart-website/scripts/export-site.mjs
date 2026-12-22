@@ -5,7 +5,8 @@
 //   node export-site.mjs                              hash the build output, refuse if the source is not committed, write private/EXPORT.json
 //   node export-site.mjs --check checker=pass --check lighthouse=pass ...   also record check results for THIS digest (they reset when the digest changes)
 //   node export-site.mjs --verify                     compare the build output now with private/EXPORT.json (use this in CI before the release)
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, statSync, readdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { buildDirName, digestDir, gitHead, dirtySource, sameShip } from './export-lib.mjs';
 const argv = process.argv.slice(2); const OUT = 'private/EXPORT.json';
 const checks = argv.flatMap((a, i) => a === '--check' && argv[i + 1] ? [argv[i + 1]] : []);
@@ -19,6 +20,8 @@ if (argv.includes('--verify')) {
   if (bad.length) { console.log('EXPORT VERIFY FAIL\n- ' + bad.join('\n- ')); process.exit(1); } console.log(`export verified: ${now.digest.slice(0, 12)} (${now.files} files, commit ${(old.commit || 'no-git').slice(0, 10)})`); process.exit(0);
 }
 const dirty = dirtySource(bd); if (dirty && dirty.length) { console.log(`EXPORT REFUSED\n- source is not committed (${dirty.slice(0, 4).join(', ')}${dirty.length > 4 ? ', ...' : ''}); commit first so the export names a commit`); process.exit(1); }
+// The build must be newer than the source it came from: a build older than a committed source file is a stale build wearing today's commit.
+{ const lf = spawnSync('git', ['ls-files'], { encoding: 'utf8' }); if (lf.status === 0) { const bn = lf.stdout.split('\n').filter(f => f && !(bd !== '.' && (f === bd || f.startsWith(bd + '/'))) && !/^(private|\.smart-website|node_modules)\//.test(f) && !/^(WORKFLOW|HANDOFF)\.md$|^docs\/HANDOFF-MESSAGE\.md$/.test(f)); let newest = 0, nf = ''; for (const f of bn) { try { const m = statSync(f).mtimeMs; if (m > newest) { newest = m; nf = f; } } catch {} } let built = 0; const walk = d => { for (const f of readdirSync(d)) { const q = d + '/' + f; const st = statSync(q); if (st.isDirectory()) { if (f !== 'node_modules' && f !== '.git') walk(q); } else if (st.mtimeMs > built) built = st.mtimeMs; } }; walk(bd); if (newest > built + 1000) { console.log(`EXPORT REFUSED\n- the build in ${bd}/ is older than ${nf}; build again from the committed source, then cut the export`); process.exit(1); } } }
 const keep = old && old.digest === now.digest ? (old.checks || {}) : {}; for (const c of checks) { const [k, v] = c.split('='); if (k && v) keep[k] = v; }
 const rec = { id: now.digest.slice(0, 12), digest: now.digest, commit: gitHead() || 'no-git', buildDir: bd, files: now.files, routes: now.routes, builtAt: new Date().toISOString(), checks: keep };
 mkdirSync('private', { recursive: true }); writeFileSync(OUT, JSON.stringify(rec, null, 2) + '\n');
