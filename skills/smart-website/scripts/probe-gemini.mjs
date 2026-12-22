@@ -1,0 +1,37 @@
+#!/usr/bin/env node
+// Real Gemini test for phase 0. Why: in the Rambrij build Gemini could not get file permissions and could not run unattended, so Codex
+// ran all nine pass commands, and nobody knew until the stage started. This starts Gemini in a throwaway folder (a git worktree when we
+// are in a repo) with the non-interactive and auto-approve flags it lists in --help, asks it for one cheap job, and requires a written patch.
+//   node probe-gemini.mjs [--bin <path>] [--timeout 180]   prints one JSON line: { status: "ok" | "blocked" | "missing", reason, bin }
+// Env SW_GEMINI_BIN overrides the binary (the selftest uses a fake one). Honest limit: it proves Gemini CAN write a patch unattended
+// right now; it cannot prove the flags are the ones a future Gemini release wants.
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, existsSync, readFileSync, statSync, rmSync } from 'node:fs';
+import { tmpdir, homedir } from 'node:os';
+import { join } from 'node:path';
+const arg = (n, d) => { const i = process.argv.indexOf(n); return i > -1 ? process.argv[i + 1] : d; };
+export function probeGemini(bin, timeoutSec = 180) {
+  const WIN = process.platform === 'win32';
+  if (!bin) return { status: 'missing', reason: 'no gemini or agy binary found' };
+  const help = spawnSync(bin, ['--help'], { encoding: 'utf8', shell: WIN }); const h = (help.stdout || '') + (help.stderr || '');
+  if (help.error || (help.status !== 0 && !h.trim())) return { status: 'missing', reason: `${bin} --help did not run`, bin };
+  const promptFlag = (h.match(/(^|\s)(--prompt|-p|--print|--message|-m)\b/m) || [])[2];
+  const auto = /--approval-mode/.test(h) ? ['--approval-mode', 'yolo'] : (h.match(/--(yolo|auto-approve|dangerously-skip-permissions|allow-all|accept-all)\b/) ? ['--' + h.match(/--(yolo|auto-approve|dangerously-skip-permissions|allow-all|accept-all)\b/)[1]] : (/(^|\s)-y\b/m.test(h) ? ['-y'] : null));
+  if (!promptFlag) return { status: 'blocked', reason: 'no non-interactive flag (-p, --prompt) in --help, so it cannot run unattended', bin };
+  if (!auto) return { status: 'blocked', reason: 'no auto-approve flag (--yolo, --approval-mode) in --help, so it stops to ask for file permissions', bin };
+  let dir = mkdtempSync(join(tmpdir(), 'sw-gemini-probe-')); let wt = false;
+  const g = spawnSync('git', ['worktree', 'add', '--detach', dir], { encoding: 'utf8' }); wt = g.status === 0;
+  const prompt = 'Probe, do not ask me anything. Run one cheap design check on this folder (for example list the largest stylesheet) and write your proposed patch as a unified diff, or the single word NOPATCH followed by one line why, to a file named probe.patch in the current folder. Then stop.';
+  const r = spawnSync(bin, [...auto, promptFlag, prompt], { cwd: dir, encoding: 'utf8', timeout: timeoutSec * 1000, shell: WIN });
+  const out = ((r.stdout || '') + (r.stderr || '')).trim(); const pf = join(dir, 'probe.patch');
+  const wrote = existsSync(pf) && statSync(pf).size > 0;
+  const res = wrote ? { status: 'ok', reason: 'wrote probe.patch unattended', bin } : { status: 'blocked', bin, reason: r.error && r.error.code === 'ETIMEDOUT' ? `did not finish unattended in ${timeoutSec}s` : (out.split('\n').filter(l => /permission|denied|approve|sign.?in|log.?in|auth|expired|quota|not allowed|trust/i.test(l)).pop() || out.split('\n').pop() || `exit ${r.status}, no patch written`).slice(0, 200) };
+  try { if (wt) spawnSync('git', ['worktree', 'remove', '--force', dir]); rmSync(dir, { recursive: true, force: true }); } catch {}
+  return res;
+}
+export function findGemini() {
+  const WIN = process.platform === 'win32'; if (process.env.SW_GEMINI_BIN) return process.env.SW_GEMINI_BIN;
+  for (const b of ['gemini', 'agy']) { const r = spawnSync(b, ['--version'], { encoding: 'utf8', shell: WIN }); if (r.status === 0) return b; }
+  const agy = join(homedir(), '.gemini', 'bin', WIN ? 'agy.exe' : 'agy'); return existsSync(agy) ? agy : null;
+}
+if (process.argv[1] && process.argv[1].endsWith('probe-gemini.mjs')) console.log(JSON.stringify(probeGemini(arg('--bin', findGemini()), Number(arg('--timeout', 180)))));

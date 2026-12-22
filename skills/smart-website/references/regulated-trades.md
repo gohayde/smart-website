@@ -18,3 +18,5 @@ Sources read: a 2026 summary of the DHA circular "Standards for Medical Advertis
 
 ## How to add a new trade or country
 Create a section here with: regulator, official URL, the exact rule text or a faithful quote, the date read, and what the site may and may not show.
+
+The brief check (`scripts/check-brief.mjs`) also scans for outcome promises ("cured", "fixed", "guaranteed") and unearned superlatives ("best", "leading", "#1"); either fails until the copy is fixed or Hadi approves it by card.

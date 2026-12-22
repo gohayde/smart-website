@@ -26,6 +26,7 @@ One source of business facts: `content/site.json` (name, phone, address, hours, 
 - Fonts: self-hosted with Fontsource, never a Google Fonts request (faster, no flash).
 - Motion: CSS (scroll-driven animation, `IntersectionObserver` reveals, view transitions) first; GSAP + ScrollTrigger in an island for scroll scenes; Framer Motion only inside an existing React island; three.js only if the story needs 3D. Always honour reduced motion.
 - Host: Cloudflare Workers static assets (`wrangler.jsonc` with `assets.directory` set to `./dist`). No server adapter unless a scope decision says the site needs server features; forms go to the contact adapter, not an Astro endpoint.
+- **Preview link:** a Cloudflare `pages.dev` address with a readable project name (for example `dr-ranen-rambrij.pages.dev`; a subdomain in front of the shared domain is normal and fine), named in `:setup` and written as `Preview project:` in `WORKFLOW.md`. Previews are `noindex` until Hadi says go-live; the flip steps live in `WORKFLOW.md` under `## Go-live flip`.
 - **Preview only.** Local server or a protected preview URL. No production deploy, no DNS, no publish, until Hadi says yes for that exact version.
 - Plain HTML only when the client asked for it or the site is one page.
 
@@ -43,6 +44,7 @@ Statuses: not started, in progress, waiting for Hadi, done. Write a `pending` li
 ## The chain that feeds every module (who produces what)
 | File | Written by | Used by |
 | --- | --- | --- |
+| `docs/CLIENT-BRIEF.md` (the client's own words, verbatim, never summarised; the source of truth for every fact) | Phase 2 (`/smart-website:research`) | every copy change; `check-brief.mjs` |
 | `docs/onboarding.json` (the facts file; sanitized business facts only, no passwords) | Phase 2 intake and research | sitemap-builder, brand-kit, website-pass, launch-site |
 | `SCOPE.md` (short: pages, backend, main action, goals, what is out) | Phase 4 confirm | setup-website-project, launch-site |
 | `private/COMPETITORS.md`, `private/reference/BREAKDOWN.md` or `private/DIRECTION-BRIEF.md` | Phase 2 | phases 3 to 7 |
@@ -93,6 +95,7 @@ Ranking and revenue are post-launch outcomes; the preview must be ready for them
 | Hallmark linter | `node ~/.claude/skills/hallmark/scripts/sloplint.mjs --help` (install: `npx skills add nutlope/hallmark -g`; browser checks also need `npm i -g puppeteer-core`) | Use Taste's gate |
 | Lighthouse | `npx lighthouse --version` | Install on first use |
 | ffmpeg | `ffmpeg -version` | Needed only for video frames |
+| Gemini (runs every Impeccable command) | `probe-gemini.mjs`: a REAL unattended run in a throwaway worktree that must write a patch; result `ok`, `blocked (reason)` or `missing` | Ask the one fallback card in `:setup` (Codex, then Claude) and record it in `private/fallback.json` |
 | Council seats (Codex, Gemini) | `ask.py --check` for each | Record `Council seats: <seat ok or missing, ...>` in `WORKFLOW.md`. Missing Codex: ask Hadi once for a fallback (HTML mocks by hand). Missing Gemini: Codex or Claude fills the seat; never promise a hand-off to a seat that is down |
 | `gh` | `gh auth status` | Push is manual; tell Hadi |
 Record the chosen checker once in `WORKFLOW.md`. Never run both.

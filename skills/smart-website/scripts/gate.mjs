@@ -17,6 +17,8 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { registryProblem } from './registry.mjs';
 import { stateProblems, readState } from './state.mjs';
+import { PASS_ORDER } from './registry.mjs';
+import { replyProblems } from './check-reply.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const cohesion = mode => { const r = spawnSync('node', [join(HERE, 'check-cohesion.mjs'), mode], { encoding: 'utf8' }); if (r.status === 0) return []; const l = (r.stdout || '').split('\n').filter(x => x.startsWith('- ')).map(x => x.slice(2)); return l.length ? l : [`check-cohesion ${mode} crashed or printed nothing (exit ${r.status}): ${(r.stderr || '').split('\n').find(Boolean) || 'no message'}. A crashed check is a failed check`]; };
 const [cmd, p, ...rest] = process.argv.slice(2);
@@ -42,7 +44,8 @@ const latest = id => receipts().filter(r => r.id === id && r.status === 'ok' && 
 const badLatest = id => { const r = receipts().filter(x => x.id === id && x.status === 'ok').pop(); return r ? registryProblem(r) : ''; };
 const lastNum = (d, re) => Math.max(0, ...files(d, re).map(f => Number((f.match(/\d+/g) || ['0']).pop())));
 const commit = () => { const r = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }); return r.status === 0 ? r.stdout.trim() : 'no-git'; };
-const homeFirst = () => /Scope:\s*home-first/i.test(ex('SCOPE.md') ? readFileSync('SCOPE.md', 'utf8') : '');
+// Home first is the DEFAULT order for every project (v0.6.0): gates cover Home until Hadi approves it with the client's feedback in hand (`gate.mjs pages-open`), then the other pages.
+const homeFirst = () => !/Scope:\s*full/i.test(ex('SCOPE.md') ? readFileSync('SCOPE.md', 'utf8') : '');
 const inScope = pgs => homeFirst() ? pgs.filter(p => !p.slug || /^\/?(home)?\/?$/.test(p.slug)) : pgs;
 const pages = () => { const sm = json('SITEMAP.json'); return sm && Array.isArray(sm.pages) && inScope(sm.pages).length ? inScope(sm.pages).map(p => ((p.slug || 'home').replace(/^\/|\/$/g, '') || 'home').replace(/\//g, '-')) : ['home']; };
 const lastRound = () => lastNum('private', /^score-\d+\.md$/);
@@ -54,14 +57,14 @@ function required(n) {
   switch (n) {
     case 0: return ['tool-check'];
     case 1: return ['lane'];
-    case 2: return ['research-competitors', ...(L === 'reference' ? ['reference-breakdown'] : [])];
-    case 3: return L === 'base' ? ['impeccable-init'] : ['impeccable-init', 'impeccable-shape-site', 'impeccable-document', 'style-sheet-image'];
-    case 4: return L === 'base' ? ['website-pass', 'slots-validated'] : ['sitemap-builder', 'website-pass', 'rhythm'];
-    case 5: return L === 'base' ? ['approval'] : ['mock-images', 'assets', 'approval'];
-    case 6: return L === 'base' ? ['build', 'lint-tokens'] : [...layoutShapes(), 'impeccable-extract', 'build', 'lint-tokens'];
-    case 7: { const n7 = lastRound() || 1; return [`detect-${n7}`, `audit-page-${n7}`, `critique-${n7}`, `score-${n7}`, `check-rhythm-${n7}`, `check-buttons-${n7}`, `lint-tokens-${n7}`]; }
-    case 8: return ['impeccable-polish', 'impeccable-harden', 'impeccable-clarify', 'lint-tokens-final', 'checker', 'lighthouse', 'contact-test', 'export'];
-    case 9: return ['handoff'];
+    case 2: return ['research-competitors', 'brief-form', ...(L === 'reference' ? ['reference-breakdown'] : [])];
+    case 3: return L === 'base' ? ['impeccable-init-style'] : ['impeccable-init-style', 'impeccable-shape-site', 'impeccable-document-style', 'style-sheet-image'];
+    case 4: return L === 'base' ? ['website-pass', 'slots-validated', 'content-check'] : ['sitemap-builder', 'website-pass', 'rhythm', 'content-check'];
+    case 5: return L === 'base' ? ['brief-check-mock', 'approval'] : ['mock-images', 'assets', 'brief-check-mock', 'approval'];
+    case 6: return L === 'base' ? ['build', 'lint-tokens'] : [...layoutShapes(), 'impeccable-design-home', 'impeccable-extract-home', 'build', 'lint-tokens'];
+    case 7: { const n7 = lastRound() || 1; return [`detect-${n7}`, `audit-page-${n7}`, `critique-${n7}`, `score-${n7}`, `check-rhythm-${n7}`, `check-buttons-${n7}`, `lint-tokens-${n7}`, `check-links-${n7}`, 'impeccable-critique-prepass', 'impeccable-detect-prepass', 'impeccable-audit-prepass', 'brief-check-prepass', ...PASS_ORDER.map(c => `impeccable-${c}-pass`), 'pass-decisions']; }
+    case 8: return ['impeccable-polish-finish', 'impeccable-harden-finish', 'impeccable-clarify-finish', 'brief-check-clarify', 'lint-tokens-final', 'check-links-final', 'checker', 'lighthouse', 'contact-test', 'export'];
+    case 9: return ['handoff', 'brief-check-handoff', 'brief-coverage', 'content-check-final'];
     default: return [];
   }
 }
@@ -80,6 +83,9 @@ function verifyReceipts(n) {
   return bad;
 }
 
+const seqOf = id => { const r = latest(id); return r ? r.seq : -1; };
+const orderBad = (a, b, why) => seqOf(a) > -1 && seqOf(b) > -1 && seqOf(a) > seqOf(b) ? [`${why}: "${a}" must come before "${b}" (receipt order is checked)`] : [];
+const wfText = () => ex('WORKFLOW.md') ? readFileSync('WORKFLOW.md', 'utf8') : '';
 // Returns an array of problems; empty means the phase outputs are present and valid.
 function verify(n) {
   const L = lane(); const bad = []; const need = (f, min = 1) => { if (size(f) < min) bad.push(`missing or empty: ${f}`); };
@@ -95,11 +101,15 @@ function verify(n) {
       if (real !== 'none' && real !== 'other' && decl !== real) bad.push(`stack mismatch: AGENTS.md says "${decl}" but package.json has ${real === 'astro-static' ? 'astro' : 'next'}. Check the real repo, then fix the line (or get Hadi's yes to migrate with modules/stack-migrate) and log it in WORKFLOW.md`);
       if (real === 'none' && decl !== 'astro-static' && decl !== 'plain-html') bad.push('new project with no package.json: Stack must be astro-static (default) or plain-html');
     }
+    { const tl = json('private/tools.json'); const g = tl && tl.seats && tl.seats.gemini; const gs = g ? (g.status || (g.ok ? 'ok' : 'missing')) : null;
+      if (tl && gs && gs !== 'ok' && !json('private/fallback.json')) bad.push(`Gemini is ${gs} (${(g && g.reason) || 'no reason recorded'}). Ask the ONE fallback card ("Gemini cannot run unattended here, Codex will run the Impeccable pass, OK?") and record it: node scripts/cards.mjs fallback --runner codex|claude`); }
+    { const pn = (wf.match(/Preview project:\s*`?([a-z0-9.-]+)/i) || [])[1] || ''; const nm = pn.replace(/\.pages\.dev$/, ''); if (!/\.pages\.dev$/.test(pn) || !/^[a-z][a-z0-9]*(-[a-z0-9]+)+$|^[a-z]{4,}$/.test(nm) || /^[0-9a-f]{8,}$/.test(nm) || /^(project|site|preview|test|app|website)$/.test(nm)) bad.push('WORKFLOW.md needs "Preview project: <readable-name>.pages.dev" (for example dr-ranen-rambrij.pages.dev), not a random or generic name'); if (!/##\s*Go-live flip/i.test(wf)) bad.push('WORKFLOW.md needs a "## Go-live flip" section (the steps that turn noindex off, written once and run only when Hadi says go)'); }
+    { const cm = ex('CLAUDE.md') ? readFileSync('CLAUDE.md', 'utf8') : ''; if (!/@AGENTS\.md/.test(cm) || !/docs\/CLIENT-BRIEF\.md/.test(cm) || cm.split('\n').length > 20) bad.push('CLAUDE.md must stay a pointer: "@AGENTS.md" plus the path docs/CLIENT-BRIEF.md (under 20 lines)'); if (!/docs\/CLIENT-BRIEF\.md/.test(ag) || !/never invent/i.test(ag) || !/client'?s form wins/i.test(ag)) bad.push('AGENTS.md has no brief rule: "Before writing or changing any content, read docs/CLIENT-BRIEF.md ... Never invent ... Where sources disagree, the client\'s form wins."'); }
     if (!/Council seats:\s*\S+/i.test(wf)) bad.push('WORKFLOW.md has no "Council seats:" line (record which seats really work on the PC, for example "codex ok, gemini missing")');
   }
   if (n === 1) { need('WORKFLOW.md', 40); if (!/Lane:\s*(base|reference|scratch|template)/i.test(ex('WORKFLOW.md') ? readFileSync('WORKFLOW.md', 'utf8') : '')) bad.push('WORKFLOW.md has no "Lane:" line'); }
   if (n === 2) {
-    need('brief.md', 800); need('private/COMPETITORS.md', 200);
+    need('brief.md', 800); need('private/COMPETITORS.md', 200); need('docs/CLIENT-BRIEF.md', 200);
     const bt = ex('brief.md') ? readFileSync('brief.md', 'utf8') : '';
     for (const k of ['business', 'audience', 'services', 'fees', 'hours', 'main action', 'constraints', 'assumptions']) if (!new RegExp('(^|\\n)\\s*(#{1,4}\\s*|\\*\\*)?' + k.replace(' ', '[ _-]') + '(\\*\\*)?\\s*[:\\n]', 'i').test(bt)) bad.push(`brief.md has no "${k}" section (schema: business, audience, services, fees, hours, main action, constraints, assumptions)`);
     const ct = ex('private/COMPETITORS.md') ? readFileSync('private/COMPETITORS.md', 'utf8') : '';
@@ -132,6 +142,8 @@ function verify(n) {
   else if (n === 4) {
     need('SCOPE.md', 100); need('content/site.json', 20); need('SITEMAP.json', 50); need('SECTION-MAP.json', 50); need('RHYTHM.md', 40);
     const rs = ex('private/REQUIRED-SECTIONS.md') ? readFileSync('private/REQUIRED-SECTIONS.md', 'utf8') : '';
+    if (!/sticky[^\n]*book now|book now[^\n]*sticky/i.test(rs)) bad.push('private/REQUIRED-SECTIONS.md has no "Sticky Book now" line (header on desktop, bottom bar on the phone; always required)');
+    if (!/directions/i.test(rs)) bad.push('private/REQUIRED-SECTIONS.md has no "Directions" line (the circular map-pin button, or "Directions: n/a - no physical address")');
     if (!/Signed off:\s*yes/i.test(rs)) bad.push('private/REQUIRED-SECTIONS.md is missing or has no "Signed off: yes" line');
     if (ex('RHYTHM.md') && ex('SECTION-MAP.json')) bad.push(...cohesion('rhythm'), ...cohesion('fluff'));
     const sm = json('SITEMAP.json'), sec = json('SECTION-MAP.json');
@@ -143,6 +155,7 @@ function verify(n) {
       const rows = sec.routes[slug] || sec.routes[pg.slug]; if (!rows || !rows.length) { bad.push(`SECTION-MAP.json has no sections for page "${slug}"`); continue; }
       for (const s of (pg.sections || [])) if (!rows.some(r => r.section_id === s.id)) bad.push(`page "${slug}": section "${s.id}" has no entry in SECTION-MAP.json`);
       for (const r of rows) if (typeof r.word_budget !== 'number' || !Array.isArray(r.elements)) bad.push(`page "${slug}": section-map row ${r.section_id} needs word_budget (number) and elements (array: headline, one line, one proof, one action)`);
+      for (const r of rows) if (!['what', 'trust', 'cost', 'book', 'other'].includes(r.visitor_question)) bad.push(`page "${slug}": section-map row ${r.section_id} needs visitor_question (what | trust | cost | book | other); the order follows the visitor's questions`);
       for (const r of rows) if (!r.component || !r.source) bad.push(`page "${slug}": section-map row ${r.section_id} needs component and source`);
     }
   }
@@ -151,7 +164,7 @@ function verify(n) {
     if (!files('private/mocks', /\.(png|jpe?g)$/i).length) bad.push('no mock images in private/mocks/');
     need('private/ASSET-MANIFEST.json', 10); need('private/CUT-LOG.md', 40);
     { const sec0 = json('SECTION-MAP.json'); const nHome = sec0 && sec0.routes && (sec0.routes.home || []).length; const sbs = files('private/sbs', /\.(png|jpe?g)$/i); if (!sbs.filter(f => /1440/.test(f)).length || !sbs.filter(f => /390/.test(f)).length || (nHome && sbs.filter(f => /1440/.test(f)).length < nHome) || (nHome && sbs.filter(f => /390/.test(f)).length < nHome)) bad.push('private/sbs/ needs one reference-beside-build image per Home section at 1440 and at 390 (file names contain 1440 or 390)');
-      const l5 = readLog().filter(e => e.event === 'done' && e.phase === 5).pop(); const sig = sec0 && sec0.routes ? createHash('sha256').update(JSON.stringify(Object.entries(sec0.routes).filter(([k]) => !homeFirst() || k === 'home').map(([k, v]) => [k, v.map(r => r.section_id)]))).digest('hex').slice(0, 16) : ''; if (l5 && l5.sectionSig && l5.sectionSig !== sig) bad.push('the section order or count changed after Hadi approved the mocks; the approval no longer applies. Reopen phase 5 and get a new yes'); }
+      const l5 = readLog().filter(e => e.event === 'done' && e.phase === 5).pop(); const sig = sec0 && sec0.routes ? createHash('sha256').update(JSON.stringify(Object.entries(sec0.routes).filter(([k]) => k === 'home').map(([k, v]) => [k, v.map(r => r.section_id)]))).digest('hex').slice(0, 16) : ''; if (l5 && l5.sectionSig && l5.sectionSig !== sig) bad.push('the section order or count changed after Hadi approved the mocks; the approval no longer applies. Reopen phase 5 and get a new yes'); }
     if (!files('private', /^rhythm-strip\.(png|jpe?g)$/i).length) bad.push('no private/rhythm-strip.png (coloured-block picture of the section rhythm; Hadi approves it with the mocks)');
     const man = json('private/ASSET-MANIFEST.json'), sec5 = json('SECTION-MAP.json');
     if (man && sec5 && sec5.routes) {
@@ -177,15 +190,20 @@ function verify(n) {
       for (const d of ['colour rhythm', 'spacing', 'type', 'card consistency', 'state coverage']) { const m = txt.match(new RegExp('Cohesion[ :|-]+' + d + '\\s*\\|\\s*(\\d+(?:\\.\\d+)?)', 'i')); if (!m) bad.push(`score file has no "Cohesion ${d} | <score> | evidence" line`); else if (Number(m[1]) < 8) bad.push(`Cohesion ${d} is ${m[1]}; ship threshold is 8`); }
     }
     { const rn = Math.max(0, ...sc.map(f => Number(f.match(/\d+/)[0]))); const dj = json(`private/detect-${rn}.json`); if (!dj || !Array.isArray(dj.findings)) bad.push(`private/detect-${rn}.json missing or has no findings[] (impeccable detect output; each finding { id, status: fixed|accepted, reason })`); else for (const f of dj.findings) { if (!['fixed', 'accepted'].includes(f.status)) bad.push(`detect finding ${f.id}: not fixed and not accepted`); else if (f.status === 'accepted' && !f.reason) bad.push(`detect finding ${f.id}: accepted without a written reason`); } }
+    bad.push(...orderBad('impeccable-critique-prepass', 'impeccable-typeset-pass', 'the pre-pass review'), ...orderBad('brief-check-prepass', 'impeccable-typeset-pass', 'the brief check'));
+    for (let i = 1; i < PASS_ORDER.length; i++) bad.push(...orderBad(`impeccable-${PASS_ORDER[i - 1]}-pass`, `impeccable-${PASS_ORDER[i]}-pass`, 'the pass order'));
     if (last && ex(last)) { const r = json(last); const f = r && r.floor ? Object.entries(r.floor).filter(([, v]) => v === 'FAIL').map(([k]) => k) : ['unreadable report']; if (f.length) bad.push('audit Floor failures: ' + f.join(', ')); }
   }
-  if (n === 8) { if (!files('private/export-shots', /\.png$/i).length) bad.push('private/export-shots/ has no screenshots of the exact export'); const e = json('private/EXPORT.json'); if (!e || !e.id) bad.push('private/EXPORT.json needs {"id": "<commit or build hash>", "checks": {...}}'); else for (const k of ['checker', 'leftoverSweep', 'localSearch', 'lighthouse', 'contactRoute']) if (!e.checks || e.checks[k] !== 'pass') bad.push(`EXPORT.json checks.${k} is not "pass"`); }
+  if (n === 8) { bad.push(...orderBad('impeccable-clarify-finish', 'brief-check-clarify', 'clarify may reword but not add a claim, so the brief check runs AFTER it'), ...orderBad('impeccable-harden-finish', 'impeccable-clarify-finish', 'harden comes before clarify')); if (!files('private/export-shots', /\.png$/i).length) bad.push('private/export-shots/ has no screenshots of the exact export'); const e = json('private/EXPORT.json'); if (!e || !e.id) bad.push('private/EXPORT.json needs {"id": "<commit or build hash>", "checks": {...}}'); else for (const k of ['checker', 'leftoverSweep', 'localSearch', 'lighthouse', 'contactRoute']) if (!e.checks || e.checks[k] !== 'pass') bad.push(`EXPORT.json checks.${k} is not "pass"`); }
   if (n === 9) {
     need('HANDOFF.md', 200); const ho = ex('HANDOFF.md') ? readFileSync('HANDOFF.md', 'utf8') : '';
     for (const k of ['Accepted findings', 'Assumptions', 'Open client items', 'Skipped or backfilled']) if (!new RegExp(k, 'i').test(ho)) bad.push(`HANDOFF.md has no "${k}" section`);
     const sk = ((ex('WORKFLOW.md') ? readFileSync('WORKFLOW.md', 'utf8') : '').match(/##\s*What we skipped and why\s*\n([\s\S]*?)(\n##\s|$)/i) || [])[1];
     if (sk === undefined) bad.push('WORKFLOW.md has no "## What we skipped and why" section'); else if (sk.replace(/none|n\/a|-|\s/gi, '')) bad.push('WORKFLOW.md "What we skipped and why" is not empty; do the work or tell Hadi before handoff');
-    const bf = Object.values(doneMap()).filter(e => e.backfill).map(e => e.phase); if (bf.length) bad.push(`phases ${bf.join(', ')} were BACKFILLED, NOT VERIFIED; a project with a backfilled gate cannot reach phase 9. Re-do them with receipts (reopen the phase)`);
+    { const hm = ex('docs/HANDOFF-MESSAGE.md') ? readFileSync('docs/HANDOFF-MESSAGE.md', 'utf8') : ''; if (!hm.trim()) bad.push('docs/HANDOFF-MESSAGE.md is missing (ONE short message to read aloud to the client, not a report)'); else { if (hm.split(/\s+/).filter(Boolean).length > 140) bad.push('docs/HANDOFF-MESSAGE.md is over 140 words; it is read aloud, not read'); for (const x of replyProblems(hm)) bad.push('docs/HANDOFF-MESSAGE.md: ' + x); } }
+    { const bf0 = json('private/brief-form.json'); const hl = ho.toLowerCase(); for (const a of (bf0 && bf0.assumed) || []) if (!hl.includes(a.toLowerCase().slice(0, 25))) bad.push(`HANDOFF.md does not list the ASSUMED fact "${a.slice(0, 50)}"`); }
+    { const held = (wfText().match(/##\s*Held\s*\n([\s\S]*?)(\n##\s|$)/i) || [])[1] || ''; const open = held.split('\n').filter(l => /^\s*[-*]\s+\S/.test(l) && !/\[(done|dropped)\]/i.test(l)); if (open.length) bad.push(`WORKFLOW.md "## Held" still lists ${open.length} command(s) not done or dropped: ${open[0].trim().slice(0, 60)}`); }
+    const bf = Object.values(doneMap()).filter(e => e.backfill && !e.predates).map(e => e.phase); if (bf.length) bad.push(`phases ${bf.join(', ')} were BACKFILLED, NOT VERIFIED; a project with a backfilled gate cannot reach phase 9. Re-do them with receipts (reopen the phase)`);
   }
   return bad;
 }
@@ -205,9 +223,10 @@ if (cmd === 'status') {
   const m = doneMap(); const rc = receipts();
   for (let i = 0; i < NAMES.length; i++) {
     const req = required(i); const have = req.filter(id => latest(id)).length; const e = m[i];
-    const tag = e ? (e.backfill ? RED('BACKFILLED, NOT VERIFIED') : 'DONE') : 'pending';
+    const tag = e ? (e.backfill && e.predates ? 'DONE*' : e.backfill ? RED('BACKFILLED, NOT VERIFIED') : 'DONE') : 'pending';
     console.log(`${tag.padEnd(e && e.backfill ? 36 : 7)} ${i}. ${NAMES[i]}  receipts ${have}/${req.length}${e && e.commit ? '  commit ' + e.commit : ''}${e && e.approved ? '  (approved: ' + e.approved + ')' : ''}${e && e.backfill ? RED('  backfill reason: ' + e.backfill) : ''}`);
   }
+  { const old = Object.values(m).filter(e => e.backfill && e.predates).map(e => e.phase); if (old.length) console.log(YEL(`\n* Gate(s) ${old.join(', ')}: this project started before rule ${[...new Set(Object.values(m).filter(e => e.predates).map(e => e.predates))].join(', ')} existed, so they are marked supported and not re-run.`)); }
   const he = rc.filter(r => r.handEdit); if (he.length) { console.log(YEL('\nHand edits after a receipt (listed in the handoff):')); for (const r of he) console.log(`- ${r.id}: ${r.reason}`); }
   const vers = {}; for (const r of rc) if (r.version && r.version !== 'unknown') (vers[r.skill] ||= new Set()).add(r.version);
   for (const [k, v] of Object.entries(vers)) if (v.size > 1) console.log(YEL(`\nWARNING: ${k} changed version mid-project (${[...v].join(' -> ')}). Re-run the gates that used it.`));
@@ -216,27 +235,32 @@ if (cmd === 'status') {
   const n = Number(p); if (!Number.isInteger(n) || n < 0 || n >= NAMES.length) { console.log(`phase must be 0 to ${NAMES.length - 1}`); process.exit(2); }
   const m = doneMap(); const miss = [];
   for (let i = 0; i < n; i++) { if (!m[i]) { miss.push(`phase ${i} (${NAMES[i]}) is not logged done`); continue; } const b = verifyDone(i, m[i]); if (b.length) miss.push(`phase ${i} outputs or receipts changed or removed: ${b.join('; ')}`); }
-  if (n === 9 && Object.values(m).some(e => e.backfill)) miss.push('a backfilled gate exists: phase 9 refuses');
-  if (n >= 6) for (const i of [3, 4, 5]) if (m[i] && m[i].backfill) miss.push(`phase ${i} (${NAMES[i]}) was BACKFILLED, NOT VERIFIED. The build may not start on an unverified look, sitemap or mock. Reopen it and redo it with receipts`);
+  if (n === 9 && Object.values(m).some(e => e.backfill && !e.predates)) miss.push('a backfilled gate exists: phase 9 refuses');
+  if (n >= 6) for (const i of [3, 4, 5]) if (m[i] && m[i].backfill && !m[i].predates) miss.push(`phase ${i} (${NAMES[i]}) was BACKFILLED, NOT VERIFIED. The build may not start on an unverified look, sitemap or mock. Reopen it and redo it with receipts`);
   if (n > 0) miss.push(...stateProblems({}));
   if (miss.length) { console.log(`GATE CLOSED for phase ${n} (${NAMES[n] || ''}). Do not start it.\n- ` + miss.join('\n- ')); process.exit(1); }
   console.log(`GATE OPEN for phase ${n}`);
 } else if (cmd === 'done') {
   const n = Number(p); if (!Number.isInteger(n) || n < 0 || n >= NAMES.length) { console.log(`phase must be 0 to ${NAMES.length - 1}`); process.exit(2); }
   const backfill = flag('--backfill'); const bad = backfill ? [] : verify(n);
+  // A project that started before a rule existed may mark a gate as already supported: --backfill "<reason>" --predates <rule version>. Only allowed when the project was pinned on an older skill version, so it cannot be used to skip a rule on a new project. It does not shut the doors and is shown once in status.
+  const predates = flag('--predates'); const pinned = (readState() || {}).skillVersion || '';
+  const vnum = v => String(v).split('.').map(Number).reduce((a, x) => a * 1000 + (x || 0), 0);
+  if (predates && !backfill) bad.push('--predates goes with --backfill "<reason>"');
+  if (predates && backfill && !(pinned && pinned !== 'unknown' && vnum(pinned) < vnum(predates))) bad.push(`--predates ${predates}: this project was pinned on skill ${pinned || 'unknown'}, which is not older than ${predates}. A gate can only be marked as already supported when the project started before the rule existed`);
   if (n === 0 && !backfill) bad.push(...stateProblems({ init: true })); else if (n > 0) bad.push(...stateProblems({}));
-  if (n >= 6 && !backfill) for (const i of [3, 4, 5]) if (doneMap()[i] && doneMap()[i].backfill) bad.push(`phase ${i} was BACKFILLED, NOT VERIFIED; reopen and redo it with receipts before phase ${n}`);
+  if (n >= 6 && !backfill) for (const i of [3, 4, 5]) if (doneMap()[i] && doneMap()[i].backfill && !doneMap()[i].predates) bad.push(`phase ${i} was BACKFILLED, NOT VERIFIED; reopen and redo it with receipts before phase ${n}`);
   if (!backfill) bad.push(...verifyReceipts(n)); else if (n === 9) bad.push('phase 9 cannot be backfilled');
   if (needsApproval(n) && !flag('--approved')) bad.push('this phase needs Hadi\'s explicit yes: pass --approved "<exact version he approved>"');
   if (needsApproval(n) && !flag('--approved-quote')) bad.push('log his own words with the yes: --approved-quote "<what he wrote, e.g. I think I approved it>" [--approved-ref "<date or message id>"]. A yes in words counts when a card was never tapped; a vague maybe ("don\'t do anything") is a HOLD, not a yes');
   if (needsApproval(n) && /\b(hold|pause|don.t do anything|do nothing|not yet|stop)\b/i.test(flag('--approved-quote', ''))) bad.push('the quoted words contain a hold ("' + flag('--approved-quote') + '"); get a clean yes first');
   const m = doneMap(); for (let i = 0; i < n; i++) { if (!m[i]) { bad.push(`earlier phase ${i} (${NAMES[i]}) is not logged done`); continue; } if (!m[i].backfill) { const b = verifyDone(i, m[i]); if (b.length) bad.push(`earlier phase ${i} is no longer valid: ${b[0]}`); } }
-  if (n === 9 && Object.values(m).some(e => e.backfill)) bad.push('a backfilled gate exists: phase 9 refuses');
+  if (n === 9 && Object.values(m).some(e => e.backfill && !e.predates)) bad.push('a backfilled gate exists: phase 9 refuses');
   if (bad.length) { console.log(`NOT DONE: phase ${n} (${NAMES[n]}).\n- ` + bad.join('\n- ')); process.exit(1); }
   mkdirSync('private', { recursive: true });
   const approvedHashes = {}; for (const f of approvedFiles(n)) approvedHashes[f] = sha(f);
-  const sec = json('SECTION-MAP.json'); const sectionSig = n === 5 && sec && sec.routes ? createHash('sha256').update(JSON.stringify(Object.entries(sec.routes).filter(([k]) => !homeFirst() || k === 'home').map(([k, v]) => [k, v.map(r => r.section_id)]))).digest('hex').slice(0, 16) : undefined;
-  const entry = { event: 'done', phase: n, name: NAMES[n], at: new Date().toISOString(), commit: commit(), approved: flag('--approved'), approvedQuote: flag('--approved-quote'), approvedRef: flag('--approved-ref'), approvedHashes: Object.keys(approvedHashes).length ? approvedHashes : undefined, sectionSig, note: flag('--note', ''), backfill: backfill || undefined, lane: n === 1 ? flag('--lane', 'scratch') : undefined };
+  const sec = json('SECTION-MAP.json'); const sectionSig = n === 5 && sec && sec.routes ? createHash('sha256').update(JSON.stringify(Object.entries(sec.routes).filter(([k]) => k === 'home').map(([k, v]) => [k, v.map(r => r.section_id)]))).digest('hex').slice(0, 16) : undefined;
+  const entry = { event: 'done', phase: n, name: NAMES[n], at: new Date().toISOString(), commit: commit(), approved: flag('--approved'), approvedQuote: flag('--approved-quote'), approvedRef: flag('--approved-ref'), approvedHashes: Object.keys(approvedHashes).length ? approvedHashes : undefined, sectionSig, note: flag('--note', ''), backfill: backfill || undefined, predates: backfill && predates ? predates : undefined, lane: n === 1 ? flag('--lane', 'scratch') : undefined };
   appendFileSync(LOG, JSON.stringify(entry) + '\n');
   if (ex('WORKFLOW.md')) appendFileSync('WORKFLOW.md', `\n- ${entry.at.slice(0, 10)} phase ${n} (${NAMES[n]}) ${backfill ? 'BACKFILLED, NOT VERIFIED (' + backfill + ')' : 'verified done with receipts'}; commit ${entry.commit}${entry.approved ? '; Hadi approved: ' + entry.approved : ''}${entry.note ? '; ' + entry.note : ''}`);
   console.log(`logged: phase ${n} (${NAMES[n]}) ${backfill ? RED('BACKFILLED, NOT VERIFIED') : 'done'}`);
@@ -248,14 +272,30 @@ if (cmd === 'status') {
   const need = door === 'merge' ? 9 : (lane() === 'base' ? 5 : 6);
   if (door === 'build' && (process.env.CI || process.env.CF_PAGES)) { console.log('guard build: running in CI (private/ is not there). The merge door (gate.mjs guard merge) is the enforcement; skipping here'); process.exit(0); }
   for (let i = 0; i < need; i++) { if (!m[i]) { miss.push(`phase ${i} (${NAMES[i]}) is not logged done`); continue; } const b = verifyDone(i, m[i]); if (b.length) miss.push(`phase ${i}: ${b[0]}`); }
-  if (door === 'merge') for (const [i, e] of Object.entries(m)) if (e.backfill) miss.push(`phase ${i} is BACKFILLED, NOT VERIFIED`);
-  if (door !== 'merge') for (const i of [3, 4, 5]) if (m[i] && m[i].backfill) miss.push(`phase ${i} was BACKFILLED; the build door stays shut`);
+  if (door === 'merge') for (const [i, e] of Object.entries(m)) if (e.backfill && !e.predates) miss.push(`phase ${i} is BACKFILLED, NOT VERIFIED`);
+  if (door !== 'merge') for (const i of [3, 4, 5]) if (m[i] && m[i].backfill && !m[i].predates) miss.push(`phase ${i} was BACKFILLED; the build door stays shut`);
   if (door === 'push') { let d = spawnSync('git', ['diff', '--name-only', '@{upstream}...HEAD'], { encoding: 'utf8' }); if (d.status !== 0) d = spawnSync('git', ['diff', '--name-only', 'origin/HEAD...HEAD'], { encoding: 'utf8' }); if (d.status !== 0) d = spawnSync('git', ['show', '--name-only', '--pretty=', 'HEAD'], { encoding: 'utf8' }); const touched = d.status === 0 ? d.stdout.split('\n').some(f => /^(src|public)\//.test(f)) : true; if (!touched) { console.log('guard push: no site files in this push, open'); process.exit(0); } }
   if (!['build', 'push', 'merge'].includes(door)) { console.log('usage: gate.mjs guard build|push|merge'); process.exit(2); }
   miss.push(...stateProblems({}));
   if (miss.length) { console.log(`GUARD ${door.toUpperCase()} CLOSED. The workflow has not earned this step.\n- ` + miss.join('\n- ')); process.exit(1); }
   console.log(`guard ${door} open`);
+} else if (cmd === 'pages-open') {
+  // Home first is the default. The rest of the site starts only when Hadi approved Home WITH the client's feedback in hand.
+  const q = flag('--approved-quote'); const m = doneMap(); const bad = [];
+  if (!m[9]) bad.push('Home is not finished: gate 9 (handoff) is not logged done. Home first, then the other pages');
+  else { const b = verifyDone(9, m[9]); if (b.length) bad.push('gate 9 is no longer valid: ' + b[0]); }
+  if (!q) bad.push('needs Hadi\'s own words that Home is approved with the client\'s feedback in hand: --approved-quote "<his words>" --feedback "<what the client said, or none yet>"');
+  else if (/\b(hold|pause|don.t do anything|do nothing|not yet|stop)\b/i.test(q)) bad.push('the quoted words contain a hold; get a clean yes first');
+  if (!flag('--feedback')) bad.push('needs --feedback "<the client\'s feedback on Home>" (write "none yet" only if Hadi says so)');
+  if (!homeFirst()) bad.push('SCOPE.md already says Scope: full');
+  if (bad.length) { console.log('PAGES NOT OPEN\n- ' + bad.join('\n- ')); process.exit(1); }
+  const sc = ex('SCOPE.md') ? readFileSync('SCOPE.md', 'utf8') : ''; writeFileSync('SCOPE.md', (/Scope:\s*home-first/i.test(sc) ? sc.replace(/Scope:\s*home-first/i, 'Scope: full') : sc.replace(/\n?$/, '\n') + 'Scope: full\n'));
+  mkdirSync('private', { recursive: true });
+  for (const i of [4, 5, 6, 7, 8, 9]) appendFileSync(LOG, JSON.stringify({ event: 'reopen', phase: i, at: new Date().toISOString(), note: 'pages-open' }) + '\n');
+  appendFileSync(LOG, JSON.stringify({ event: 'pages-open', at: new Date().toISOString(), commit: commit(), approvedQuote: q, feedback: flag('--feedback') }) + '\n');
+  if (ex('WORKFLOW.md')) appendFileSync('WORKFLOW.md', `\n- ${new Date().toISOString().slice(0, 10)} pages open (Scope: full); Hadi: "${q}"; client feedback: ${flag('--feedback')}; gates 4 to 9 reopened for the new pages only (Home receipts stay valid)`);
+  console.log('pages open: Scope: full. Build the other pages from the same design, structure, tokens and components (no redesign per page).');
 } else if (cmd === 'reopen') {
   mkdirSync('private', { recursive: true });
   appendFileSync(LOG, JSON.stringify({ event: 'reopen', phase: Number(p), at: new Date().toISOString(), note: flag('--note', '') }) + '\n'); console.log('reopened', p);
-} else { console.log('usage: gate.mjs status | check <n> | done <n> [--approved v --approved-quote "his words"] [--note t] [--lane l] [--backfill "reason"] | guard build|push|merge | reopen <n>'); process.exit(2); }
+} else { console.log('usage: gate.mjs status | check <n> | done <n> [--approved v --approved-quote "his words"] [--note t] [--lane l] [--backfill "reason"] | guard build|push|merge | pages-open --approved-quote ".." --feedback ".." | reopen <n>'); process.exit(2); }

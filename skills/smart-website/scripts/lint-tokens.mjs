@@ -39,6 +39,23 @@ if (existsSync(design)) {
   if (!Object.keys(decl).length) problems.push(`${design} frontmatter has no tokens: block to compare with CSS :root`);
   else if (Object.keys(rootVars).length) for (const [k, v] of Object.entries(decl)) { if (!(k in rootVars)) problems.push(`${design} token ${k} is not defined in CSS :root`); else if (rootVars[k].replace(/\s+/g, '') !== v.replace(/\s+/g, '')) problems.push(`token ${k}: DESIGN.md says ${v} but CSS :root says ${rootVars[k]}`); }
 }
+// Buttons must match the style sheet, and text on a light accent needs the dark ink token (v0.6.0).
+{
+  const decl2 = {}; if (existsSync(design)) { const fm = (readFileSync(design, 'utf8').replace(/\r\n/g, '\n').match(/^---\n([\s\S]*?)\n---/) || [])[1] || ''; for (const l of fm.split('\n')) { const m = l.match(/^\s*['"]?(--?[\w-]+|[\w-]+)['"]?\s*:\s*['"]?(#[0-9a-fA-F]{3,8}|[^'"#\n]+?)['"]?\s*$/); if (m) decl2[m[1].replace(/^--/, '')] = m[2].trim().toLowerCase(); } }
+  const lum = h => { h = h.replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); const [r, g, b] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(c => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const accentHex = (decl2.accent || rootVars['--accent'] || '').match(/^#[0-9a-f]{3,8}$/i) ? (decl2.accent || rootVars['--accent']) : null; const lightAccent = accentHex && lum(accentHex) > 0.4;
+  const bt = { radius: decl2['button-radius'], padding: decl2['button-padding'], height: decl2['button-height'] };
+  for (const f of files.filter(f => /\.(css|scss|astro)$/.test(f))) {
+    const txt = readFileSync(f, 'utf8').replace(/\r\n/g, '\n').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const m of txt.matchAll(/([^{}@]+)\{([^{}]*)\}/g)) {
+      const sel = m[1].trim(), body = m[2]; if (/^(:root|@theme)/.test(sel)) continue; const get = k => ((body.match(new RegExp('(?:^|[;\\s])' + k + '\\s*:\\s*([^;]+)', 'i')) || [])[1] || '').trim().toLowerCase();
+      if (/(^|[\s,.])(btn|button)([-\w]*)(\b|$)/i.test(sel) && !/:(hover|focus|active)/.test(sel)) {
+        for (const [k, tok] of [['border-radius', bt.radius], ['padding', bt.padding], ['height', bt.height]]) { const v = get(k); if (tok && v && !/^var\(/.test(v) && v.replace(/\s+/g, '') !== tok.replace(/\s+/g, '')) problems.push(`${f}: button style "${sel.slice(0, 40)}" has ${k} ${v}, the style sheet says ${tok} (--button-${k.replace('border-', '')})`); }
+      }
+      if (lightAccent) { const bg = get('background-color') || get('background'); if (/var\(--accent(?!-ink)[\w-]*\)/.test(bg) || (accentHex && bg.includes(accentHex.toLowerCase()))) { const c = get('color'); if (!/var\(--(ink|dark|text-dark|on-accent|ink-dark)[\w-]*\)/.test(c)) problems.push(`${f}: "${sel.slice(0, 40)}" puts text on the light accent ${accentHex} without the dark ink token (set color: var(--ink) or var(--on-accent))`); } }
+    }
+  }
+}
 // banned UI words in content JSON (exact strings)
 const BAN = [/^pages$/i, /^click here$/i, /^submit$/i, /^whatsapp$/i, /^call$/i, /^email$/i, /^learn more$/i];
 const scan = (o, f, path = '') => { if (typeof o === 'string') { const t = o.trim(); if (/(^|\.)(cta|button|label|text|heading|title)$/i.test(path) || /\.cta\.text$/.test(path)) { if (BAN.some(r => r.test(t))) problems.push(`${f} ${path}: "${t}" is a banned UI word or a channel name (use "Quick links", or an action like "Book your visit")`); } } else if (Array.isArray(o)) o.forEach((x, i) => scan(x, f, `${path}[${i}]`)); else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) scan(v, f, path ? `${path}.${k}` : k); };

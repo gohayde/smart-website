@@ -1,0 +1,44 @@
+---
+description: Phase 5. Mock and assets. The brief check runs first; Hadi approves the pictures.
+---
+
+# /smart-website:mock (gate 5)
+
+Run every `node scripts/...` line from the project root; the scripts sit in the skill folder, or in `.smart-website/` once `install-hooks.mjs` has run. The rules in `skills/smart-website/SKILL.md` (ground rules, receipts, one owner per job) apply to every command.
+
+## What it does
+1. Cuts 20 percent, collects real photos and the logo, sends missing images to Codex in one batch, and builds the Home mock with the reference beside it.
+2. Runs the brief check on the copy first: Hadi never sees a mock whose copy failed it.
+3. Hadi approves the mock and the rhythm strip as pictures.
+
+## The gate it opens
+`node scripts/gate.mjs done 5 --approved "<mock version>" --approved-quote "<his words>"`. Needs `mock-images`, `assets`, `brief-check-mock`, `approval`.
+
+## Receipts it needs (moved from the SKILL.md table; the gate line above lists the 0.6.0 ids)
+`R` = `node scripts/run-skill.mjs`. Slash sub-skills use the three-step form (begin, run, finish with `--ran-by`). Scripts use `--exec`.
+
+| Phase | Receipts (id: what makes it) |
+| --- | --- |
+| 5 | `mock-images` (council to Codex, one batch), `assets` (every card slot filled), `approval` (`done 5 --approved "<mock version>" --approved-quote "<his words>"`; hashes of the mocks, per-section side-by-side images in `private/sbs/` at 1440 and 390, rhythm strip). A changed section order or count voids the approval. |
+
+## Sub-skill commands and who runs them
+| Step | Command | Who runs it |
+| --- | --- | --- |
+| Brief check | `node scripts/check-brief.mjs --src content --stage mock` (receipt `brief-check-mock`) | Claude |
+| Images, icons | council hand-off to Codex through `scripts/council-gate.mjs` (receipts `mock-images`, `assets`) | Codex on Hadi's PC |
+| Mock pictures, side-by-side | `modules/design-mocks`, `modules/reference-clone/scripts/sbs.mjs` | Claude |
+No Impeccable command runs in this phase.
+
+## Questions
+Every question is ONE button card (2 to 4 options, my pick first and marked (Recommended), one line of consequence each). Never a list of questions, a numbered list, a table of options or a long message before the card. Record each answered card with `node scripts/cards.mjs record` so the gate can see it. Where no card tool exists, ask one short question and stop. A question a file already answers (`docs/CLIENT-BRIEF.md`, `brief.md`, `WORKFLOW.md`) is never asked.
+
+- `mock-approval`: the mock pictures (Home, 1440 and 390) with the reference beside them and the rhythm strip. Options: Approve these (Recommended) / Change something / Show another option.
+- `codex-down` (only if the Codex seat is down): "Codex cannot make images. Use hand-built HTML mocks?" Yes (Recommended) / Wait.
+
+## The phase text (moved from SKILL.md 0.5.1, ids updated; the 0.6.0 notes below win where they differ)
+Run `node scripts/gate.mjs check 5` first.
+0. **Cut first:** remove 20 percent of the planned elements and log it in `private/CUT-LOG.md`. Then make `private/rhythm-strip.png` (one coloured block per section, in order, at the real surface colours).
+1. Real client photos and logo first, listed in `private/ASSET-MANIFEST.json` (source, permission, alt text, focal point). **Every card in the section map gets a custom icon and image now** (each `cards` slot has a manifest row with a file); the Home build is blocked on missing slots. **Image generation is always handed to Codex through the council hand-off skill** (one batch, only for slots without a real photo); if the Codex seat is down, say so and ask Hadi once; do not generate images yourself.
+2. Mocks (`modules/design-mocks`) via council to Codex into `private/mocks/`: reference lane 1 Home mock and 1 service mock where content diverges; from scratch 2 variants per page; desktop-only reference: also phone (390) compositions for Home and one service page. Base lane: populated screenshots in `private/populated/` instead.
+3. Show Hadi the mocks as **images only** with the reference beside them, **section by section at 1440 and 390** (`modules/reference-clone/scripts/sbs.mjs`), plus the rhythm strip picture. GATE: explicit yes for the mocks and the rhythm strip. The approved mocks lock the section map.
+**Gate:** `node scripts/gate.mjs done 5 --approved "<mock version>" --approved-quote "<his words>"`.
