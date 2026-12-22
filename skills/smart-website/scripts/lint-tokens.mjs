@@ -23,7 +23,7 @@ for (const f of files) {
     if (/^\s*(\/\/|\/\*|\*)/.test(l) || /href=["']#|url\(#/.test(l)) return;
     const hm = l.match(hex); if (hm && /(color|background|border|fill|stroke|shadow|gradient|outline)/i.test(l)) problems.push(`${at} raw colour ${hm[0]} outside :root; use a token`);
     const ff = l.match(/font-family\s*:\s*([^;}]+)/i); if (ff && !/var\(/.test(ff[1])) ff[1].split(',').map(s => s.replace(/["']/g, '').trim().toLowerCase()).filter(s => s && !/^(serif|sans-serif|monospace|system-ui|inherit|ui-\w+|-apple-system|blinkmacsystemfont)$/.test(s)).slice(0, 1).forEach(x => fams.add(x));
-    const br = l.match(/border-radius\s*:\s*([^;}]+)/i); if (br) { const v = br[1].trim(); if (!/^(var\(--radius-(surface|control)\)(\s+var\(--radius-(surface|control)\))*|0|0px|50%|9999px|999px|100%|inherit|none)$/i.test(v)) problems.push(`${at} border-radius "${v}" is not the declared pair (--radius-surface, --radius-control), 0 or full round`); }
+    const br = l.match(/border-radius\s*:\s*([^;}]+)/i); if (br) { const v = br[1].trim(); if (!/^(var\(--(radius-(surface|control)|button-radius)\)(\s+var\(--(radius-(surface|control)|button-radius)\))*|0|0px|50%|9999px|999px|100%|inherit|none)$/i.test(v)) problems.push(`${at} border-radius "${v}" is not the declared pair (--radius-surface, --radius-control), 0 or full round`); }
     const sp = l.match(/(?:^|[\s;{"'])(padding|margin|gap|row-gap|column-gap)(?:-(?:top|bottom|left|right|inline|block))?\s*:\s*([^;}"']+)/i); if (sp) { const v = sp[2].trim(); if (/\d(px|rem|em)\b/.test(v) && !/var\(--space/.test(v) && !/^0(px)?$/.test(v) && !/^(clamp|min|max|calc)\(/.test(v) && !/^[12]px$/.test(v)) problems.push(`${at} ${sp[1]} "${v}" is off the spacing scale; use var(--space-1..4)`); }
     if (/style=["'][^"']*(color|background)\s*:/i.test(l)) problems.push(`${at} inline colour in markup; use a token class`);
     if (/>\s*(Pages|Click here|Submit)\s*</i.test(l) || /\b(?:aria-label|title)="(Pages|Click here|Submit)"/i.test(l)) problems.push(`${at} banned UI word (see references/wording-rules.md)`);
@@ -38,6 +38,23 @@ if (existsSync(design)) {
   const decl = {}; for (const l of tb.split('\n')) { const m = l.match(/^\s*['"]?(--?[\w-]+|[\w-]+)['"]?\s*:\s*['"]?([^'"#]+?|#[0-9a-fA-F]+)['"]?\s*$/); if (m) decl[m[1].startsWith('--') ? m[1] : '--' + m[1]] = m[2].trim().toLowerCase(); }
   if (!Object.keys(decl).length) problems.push(`${design} frontmatter has no tokens: block to compare with CSS :root`);
   else if (Object.keys(rootVars).length) for (const [k, v] of Object.entries(decl)) { if (!(k in rootVars)) problems.push(`${design} token ${k} is not defined in CSS :root`); else if (rootVars[k].replace(/\s+/g, '') !== v.replace(/\s+/g, '')) problems.push(`token ${k}: DESIGN.md says ${v} but CSS :root says ${rootVars[k]}`); }
+}
+// Buttons must match the style sheet, and text on a light accent needs the dark ink token (v0.6.0).
+{
+  const decl2 = {}; if (existsSync(design)) { const fm = (readFileSync(design, 'utf8').replace(/\r\n/g, '\n').match(/^---\n([\s\S]*?)\n---/) || [])[1] || ''; for (const l of fm.split('\n')) { const m = l.match(/^\s*['"]?(--?[\w-]+|[\w-]+)['"]?\s*:\s*['"]?(#[0-9a-fA-F]{3,8}|[^'"#\n]+?)['"]?\s*$/); if (m) decl2[m[1].replace(/^--/, '')] = m[2].trim().toLowerCase(); } }
+  const lum = h => { h = h.replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); const [r, g, b] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(c => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const accentHex = (decl2.accent || rootVars['--accent'] || '').match(/^#[0-9a-f]{3,8}$/i) ? (decl2.accent || rootVars['--accent']) : null; const lightAccent = accentHex && lum(accentHex) > 0.4;
+  const bt = { radius: decl2['button-radius'], padding: decl2['button-padding'], height: decl2['button-height'] };
+  for (const f of files.filter(f => /\.(css|scss|astro)$/.test(f))) {
+    const txt = readFileSync(f, 'utf8').replace(/\r\n/g, '\n').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const m of txt.matchAll(/([^{}@]+)\{([^{}]*)\}/g)) {
+      const sel = m[1].trim(), body = m[2]; if (/^(:root|@theme)/.test(sel)) continue; const get = k => ((body.match(new RegExp('(?:^|[;\\s])' + k + '\\s*:\\s*([^;]+)', 'i')) || [])[1] || '').trim().toLowerCase();
+      if (/(^|[\s,.])(btn|button)([-\w]*)(\b|$)/i.test(sel) && !/:(hover|focus|active)/.test(sel)) {
+        for (const [k, tok] of [['border-radius', bt.radius], ['padding', bt.padding], ['height', bt.height]]) { const v = get(k); if (tok && v && !/^var\(/.test(v) && v.replace(/\s+/g, '') !== tok.replace(/\s+/g, '')) problems.push(`${f}: button style "${sel.slice(0, 40)}" has ${k} ${v}, the style sheet says ${tok} (--button-${k.replace('border-', '')})`); }
+      }
+      if (lightAccent) { const bg = get('background-color') || get('background'); if (/var\(--accent(?!-ink)[\w-]*\)/.test(bg) || (accentHex && bg.includes(accentHex.toLowerCase()))) { const c = get('color'); if (!/var\(--(ink|dark|text-dark|on-accent|ink-dark)[\w-]*\)/.test(c)) problems.push(`${f}: "${sel.slice(0, 40)}" puts text on the light accent ${accentHex} without the dark ink token (set color: var(--ink) or var(--on-accent))`); } }
+    }
+  }
 }
 // banned UI words in content JSON (exact strings)
 const BAN = [/^pages$/i, /^click here$/i, /^submit$/i, /^whatsapp$/i, /^call$/i, /^email$/i, /^learn more$/i];

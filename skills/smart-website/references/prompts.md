@@ -10,12 +10,12 @@ Services: {list}. Main goal: get {audience} to {primary conversion}.
 
 Create these pages with these exact routes:
 {for each content and legal page in SITEMAP.json: number. Title (/route) with {sections in order}}
-Plus a designed not-found page (app/not-found.tsx) that returns HTTP 404.
+Plus a designed not-found page (src/pages/404.astro) that returns HTTP 404.
 
 Structure:
-- Shared header and footer in src/components/site-chrome.tsx
+- Shared header and footer in src/components/SiteChrome.astro
 - Business details (name, phone, email, address, hours, socials) in src/lib/site-data.ts. No hard-coded details anywhere else.
-- A reusable scroll-reveal component in src/components/motion.tsx (respects reduced motion)
+- A reusable scroll-reveal component in src/components/Motion.astro (respects reduced motion)
 - Each section is its own component.
 Style: follow DESIGN.md exactly (colors, fonts, spacing, buttons, icons). No other colors or fonts.
 Content: use content/<slug>.json for every content and legal page. Do not invent facts.

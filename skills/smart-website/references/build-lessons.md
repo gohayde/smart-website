@@ -14,7 +14,7 @@
 
 ## Buttons, components, art
 - No white outline frames on solid buttons; fills limited to the approved list in the style sheet; no floating button that overlaps the footer. `scripts/check-buttons.mjs` compares computed height, radius, padding and label case of every button, and the fills.
-- **Accent rule:** if the brief says "coral only on Book now", run `check-buttons.mjs --accent <hex> --only "<selector>"`; it fails on the accent anywhere else.
+- **Accent rule:** if the brief says "coral only on the CTA", run `check-buttons.mjs --accent <hex> --only "<selector>"`; it fails on the accent anywhere else.
 - **Dark text on light brand colours:** on a light accent panel (mint, lime) use the dark ink token.
 - **Card stagger:** record the reference's direction (for example lowest left, highest right) in `BREAKDOWN.md` and copy it.
 - **Background art is an asset:** sections shown on an image or texture in the reference get a background slot in `ASSET-MANIFEST.json`, not a flat colour. Check a pale generated background in place (contrast of the real render) and ask for a richer one if it vanishes.

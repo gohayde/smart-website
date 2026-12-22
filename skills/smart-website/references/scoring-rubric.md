@@ -33,7 +33,7 @@ Why this exists: a builder that grades its own work drifts to 8 out of 10 on any
 ## Cohesion scores (each 0 to 10, ship threshold 8, screenshot evidence each)
 | Dimension | What an 8 needs |
 | --- | --- |
-| Colour rhythm | Surfaces follow `RHYTHM.md`; no two dark sections touch; bands sit only between light or light and dark; no raw hex in section CSS; the page starts and ends dark or image. |
+| Colour rhythm | Surfaces follow `RHYTHM.md`; no two dark sections touch; bands sit only between light or light and dark; no raw hex in section CSS; if `RHYTHM.md` declares `Rhythm edges:` the page starts and ends as declared; otherwise the edges are free. |
 | Spacing | One container, one 12-column grid, four spacing steps; heading-to-content gaps equal across sections; hero items and images share columns. |
 | Type | One scale, same heading and body treatment in every section, no one-off sizes. |
 | Card consistency | One card component everywhere; same image ratio, icon slot and action; stagger only by the shared offset token. |
@@ -44,7 +44,7 @@ Write them in `private/score-N.md` exactly as `Cohesion <dimension> | <score> | 
 - **Distinction on Home must be 8 or more.** The reviewer must name the specific proof, image, service detail or composition that makes the site recognisable as this business, and the section where it appears. If it cannot, Distinction is 6 or lower.
 - **Deliberate variation:** reward changes of pacing, scale and emphasis between sections inside one design system. Penalise the same padding, same reveal and same card in every section.
 - **Anti-slop floor (measured by the audit script plus eyes):** no emoji in headings, buttons or nav; at most 2 font families; eyebrow labels over fewer than 60% of H2s; no default indigo or violet gradient unless it is in `BRAND-KIT.md`; none of the banned copy phrases in `references/copy-rules.md`.
-- **Multi-page scope:** score the full rubric on Home, one primary service page and Contact (one per distinct layout). Run the audit script Floor checks on every route in `SITEMAP.json`; any Floor failure on any route blocks exit.
+- **Multi-page scope:** score the full rubric on Home (Home first is the default); once the other pages are open, also one primary service page and Contact (one per distinct layout). Run the audit script Floor checks on every route in `SITEMAP.json`; any Floor failure on any route blocks exit.
 - **Base lane:** score against the base populated screenshots (the target), not a reference. Distinction is judged on what the client-specific fill adds.
 
 ## Floor checks (independent blockers; any fail means not done, whatever the scores)

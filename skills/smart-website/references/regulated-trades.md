@@ -1,5 +1,7 @@
 # Regulated trades (medical, dental, legal, financial)
 
+The health and clinic claim words (conditions, treatments) live in `claims-vocab-health.json` and load only when `SCOPE.md` names a health or regulated trade; the general brief check carries no clinic or city wording. Insurance, credentials and regulator rows of `check-content.mjs` are asked only for such a trade.
+
 **Rule zero: never state a regulation from memory.** On the Rambrij build we wrongly said Dubai's health authority bans patient testimonials. Before any rule goes into a brief, a section, a page or a message to Hadi: find the official text (the regulator's own site), read the exact wording, and write the rule, the source link, the date read and the issue date in `SCOPE.md` under "Rules checked". If the official page cannot be opened, say so, mark the rule "unverified", and keep the section off the page until it is verified.
 
 ## Dubai healthcare advertising (DHA), status when written (2026-12-21)
@@ -18,3 +20,5 @@ Sources read: a 2026 summary of the DHA circular "Standards for Medical Advertis
 
 ## How to add a new trade or country
 Create a section here with: regulator, official URL, the exact rule text or a faithful quote, the date read, and what the site may and may not show.
+
+The brief check (`scripts/check-brief.mjs`) also scans for outcome promises ("cured", "fixed", "guaranteed") and unearned superlatives ("best", "leading", "#1"); either fails until the copy is fixed or Hadi approves it by card.

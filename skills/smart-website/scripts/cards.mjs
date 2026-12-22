@@ -1,0 +1,76 @@
+#!/usr/bin/env node
+// Cards: every question to Hadi is ONE button card. This script records the card and its answer so a gate can prove the question was asked
+// and answered, and refuses a card that breaks the card rules (one question, 2 to 4 options, my pick first and marked, a consequence line each).
+//   node cards.mjs record --id <id> --question "<one question?>" --options "Label :: consequence | Label :: consequence" --answer "<label>" [--quote "<his words>"]
+//   node cards.mjs fallback --runner codex|claude [--quote "<his words>"]     the ONE Gemini-fallback decision of :setup (needs card id gemini-fallback)
+//   node cards.mjs decision --cmd typeset --decision apply|skip|change --card <id>   one decision per :pass proposal (needs the card file)
+//   node cards.mjs check-pass                                                 gate helper: all nine pass commands have a decision and a card
+//   node cards.mjs assumption --text "<fact>" --card <id>                     a fact the client brief does not hold, approved by card
+// Cards live in private/cards/<id>.json. Hadi approves pictures only; a card may show a picture, never a file.
+import { existsSync, readFileSync, writeFileSync, mkdirSync, appendFileSync, statSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { createHash } from 'node:crypto';
+// A decision belongs to ONE patch and its pictures: a re-run that produces a different patch needs a new answer.
+const passSig = c => { const h = createHash('sha256'); for (const f of [`private/pass/${c}.patch`, `private/pass/${c}-before.png`, `private/pass/${c}-after.png`, `private/pass/${c}-before-390.png`, `private/pass/${c}-after-390.png`]) h.update(f.split('/').pop().replace(c, '') + ':' + (existsSync(f) ? createHash('sha256').update(readFileSync(f)).digest('hex') : 'none') + ';'); return h.digest('hex'); };
+import { PASS_ORDER } from './registry.mjs';
+const [cmd, ...rest] = process.argv.slice(2);
+const flag = (n, d) => { const i = rest.indexOf(n); return i > -1 && rest[i + 1] !== undefined && !String(rest[i + 1]).startsWith('--') ? rest[i + 1] : d; };
+const jr = f => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
+const wj = (f, o) => { mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, JSON.stringify(o, null, 2) + '\n'); };
+const die = m => { console.log('REFUSED: ' + m); process.exit(1); };
+if (cmd === 'record') {
+  const id = flag('--id'), q = flag('--question', ''), opts = (flag('--options', '') || '').split('|').map(s => s.trim()).filter(Boolean), ans = flag('--answer');
+  if (!id || !q) die('--id and --question are required');
+  if ((q.match(/\?/g) || []).length !== 1) die('a card asks ONE question: exactly one question mark (got ' + (q.match(/\?/g) || []).length + ')');
+  if (opts.length < 2 || opts.length > 4) die('a card has 2 to 4 options (got ' + opts.length + ')');
+  if (!/\(recommended\)/i.test(opts[0])) die('my pick goes first and is marked "(recommended)"');
+  if (opts.some(o => !/::\s*\S/.test(o))) die('every option needs one line of consequence: "Label :: what happens"');
+  if (ans) { const labels = opts.map(o => o.split('::')[0].replace(/\(recommended\)/i, '').trim().toLowerCase()); if (!labels.includes(ans.trim().toLowerCase().replace(/\(recommended\)/i, '').trim())) die(`answer "${ans}" is not one of the options (${labels.join(', ')})`); }
+  wj(`private/cards/${id}.json`, { id, question: q, options: opts, answer: ans || null, quote: flag('--quote') || undefined, at: new Date().toISOString() });
+  console.log(`card ${id} recorded${ans ? ', answer: ' + ans : ' (no answer yet)'}`);
+} else if (cmd === 'fallback') {
+  const runner = flag('--runner'); const tools = jr('private/tools.json'); const c = jr('private/cards/gemini-fallback.json');
+  if (!['codex', 'claude'].includes(runner)) die('--runner must be codex or claude');
+  if (!tools) die('run check-tools.mjs first (phase 0)');
+  if (!c || !c.answer || /^wait/i.test(c.answer)) die('record the card first: cards.mjs record --id gemini-fallback ... with the button Hadi picked. "Wait" keeps :setup open. Hadi is asked ONCE, in :setup');
+  const g = tools.seats && tools.seats.gemini; if (g && (g.status === 'ok' || (!g.status && g.ok))) die('Gemini is ok, no fallback is needed');
+  const cx = tools.seats && tools.seats.codex && tools.seats.codex.ok;
+  if (runner === 'claude' && cx && !/claude/i.test(c.answer)) die('the chain is Gemini, then Codex, then Claude. Codex is ok here, so the fallback is codex unless Hadi picked Claude on the card');
+  if (runner === 'codex' && !cx) die('Codex is not ok on this PC, so the fallback is claude');
+  if (runner === 'codex' && /claude/i.test(c.answer)) die('Hadi picked Claude on the card; record --runner claude');
+  wj('private/fallback.json', { runner, gemini: (g && g.status) || 'missing', reason: g && g.reason, card: 'gemini-fallback', quote: flag('--quote') || c.quote, at: new Date().toISOString() });
+  console.log('fallback recorded: ' + runner + ' runs the Impeccable commands');
+} else if (cmd === 'decision') {
+  const c = flag('--cmd'), d = flag('--decision'), card = flag('--card');
+  if (!PASS_ORDER.includes(c)) die(`--cmd must be one of ${PASS_ORDER.join(', ')}`);
+  if (!['apply', 'skip', 'change'].includes(d)) die('--decision must be apply, skip or change');
+  if (process.argv.includes('--auto')) {
+    // A proposal whose before and after pictures are identical and which touches no content/ file changes nothing a visitor can see or read: no card, one log line.
+    const m = jr(`private/pass/${c}.json`); if (!m) die(`private/pass/${c}.json is missing: run-impeccable.mjs makes it`);
+    if (m.visible !== false) die(`${c} is a visible change (${m.touchesContent ? 'it touches content words' : m.buildOk === false ? 'the patch does not build' : 'the pictures differ'}). Hadi decides it by card, not --auto`);
+    if (d !== 'apply') die('--auto is only for a proposal with no visible change, and it is applied');
+    const f0 = 'private/pass/decisions.json'; const o0 = jr(f0) || {}; o0[c] = { decision: 'apply', auto: true, card: null, sig: passSig(c), at: new Date().toISOString() }; wj(f0, o0);
+    appendFileSync('private/pass/auto-log.md', `- ${new Date().toISOString().slice(0, 10)} ${c}: no visible difference (pictures identical, no content change), applied without a card\n`);
+    console.log(`pass decision: ${c} = apply (auto: no visible difference, logged in private/pass/auto-log.md)`); process.exit(0);
+  }
+  const cf = jr(`private/cards/${card}.json`); if (!cf || !cf.answer) die(`no answered card private/cards/${card}.json. Ask the card, record it, then log the decision`);
+  const f = 'private/pass/decisions.json'; const o = jr(f) || {}; { const pm = existsSync(`private/pass/${c}.patch`) ? statSync(`private/pass/${c}.patch`).mtimeMs : 0; if (Date.parse(cf.at) + 1500 < pm) die(`card ${card} was recorded before the current ${c} patch was made; ask a new card for this patch`); }
+  for (const [k, v] of Object.entries(o)) if (k !== c && v.card === card) die(`card ${card} already answered ${k}: one card per proposal`); o[c] = { decision: d, card, sig: passSig(c), at: new Date().toISOString() }; wj(f, o); console.log(`pass decision: ${c} = ${d}`);
+} else if (cmd === 'check-pass') {
+  const o = jr('private/pass/decisions.json') || {}; const bad = [];
+  for (const c of PASS_ORDER) {
+    if (!o[c]) { bad.push(`no decision for ${c} (one card per proposal: apply, skip or change)`); continue; }
+    if (o[c].decision === 'change') { bad.push(`${c}: "change it" is not final; re-run with --reason, get a new card and record apply or skip`); continue; }
+    if (o[c].sig !== passSig(c)) { bad.push(`${c}: the decision was given for a different patch or pictures than the ones on disk now; ask the card again for this patch`); continue; }
+    if (o[c].auto) { const m = jr(`private/pass/${c}.json`); if (!m || m.visible !== false) bad.push(`${c}: logged as auto but private/pass/${c}.json does not say "no visible change"; it needs a card`); }
+    else if (!jr(`private/cards/${o[c].card}.json`)) bad.push(`${c}: card ${o[c].card} is missing`);
+    if (!existsSync(`private/pass/${c}.patch`)) bad.push(`${c}: private/pass/${c}.patch is missing`);
+  }
+  if (bad.length) { console.log('PASS DECISIONS FAIL\n- ' + bad.join('\n- ')); process.exit(1); }
+  wj('private/pass/decisions-check.json', { ok: true, decisions: Object.fromEntries(PASS_ORDER.map(c => [c, o[c].decision])), at: new Date().toISOString() });
+  console.log('pass decisions ok: ' + PASS_ORDER.map(c => `${c}=${o[c].decision}`).join(', '));
+} else if (cmd === 'assumption') {
+  const t = flag('--text'), card = flag('--card'); const cf = jr(`private/cards/${card}.json`);
+  if (!t || !cf || !cf.answer || /^(no|leave)/i.test(cf.answer)) die('needs --text and an answered card that approves it');
+  const f = 'docs/approved-assumptions.json'; const a = jr(f) || []; a.push({ text: t, card, at: new Date().toISOString() }); wj(f, a); console.log('assumption approved and listed for the handoff');
+} else { console.log('usage: cards.mjs record|fallback|decision|check-pass|assumption (see the top of the file)'); process.exit(2); }
