@@ -7,7 +7,7 @@
 //   node cards.mjs check-pass                                                 gate helper: all nine pass commands have a decision and a card
 //   node cards.mjs assumption --text "<fact>" --card <id>                     a fact the client brief does not hold, approved by card
 // Cards live in private/cards/<id>.json. Hadi approves pictures only; a card may show a picture, never a file.
-import { existsSync, readFileSync, writeFileSync, mkdirSync, appendFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, appendFileSync, statSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { createHash } from 'node:crypto';
 // A decision belongs to ONE patch and its pictures: a re-run that produces a different patch needs a new answer.
@@ -54,7 +54,8 @@ if (cmd === 'record') {
     console.log(`pass decision: ${c} = apply (auto: no visible difference, logged in private/pass/auto-log.md)`); process.exit(0);
   }
   const cf = jr(`private/cards/${card}.json`); if (!cf || !cf.answer) die(`no answered card private/cards/${card}.json. Ask the card, record it, then log the decision`);
-  const f = 'private/pass/decisions.json'; const o = jr(f) || {}; for (const [k, v] of Object.entries(o)) if (k !== c && v.card === card) die(`card ${card} already answered ${k}: one card per proposal`); o[c] = { decision: d, card, sig: passSig(c), at: new Date().toISOString() }; wj(f, o); console.log(`pass decision: ${c} = ${d}`);
+  const f = 'private/pass/decisions.json'; const o = jr(f) || {}; { const pm = existsSync(`private/pass/${c}.patch`) ? statSync(`private/pass/${c}.patch`).mtimeMs : 0; if (Date.parse(cf.at) + 1500 < pm) die(`card ${card} was recorded before the current ${c} patch was made; ask a new card for this patch`); }
+  for (const [k, v] of Object.entries(o)) if (k !== c && v.card === card) die(`card ${card} already answered ${k}: one card per proposal`); o[c] = { decision: d, card, sig: passSig(c), at: new Date().toISOString() }; wj(f, o); console.log(`pass decision: ${c} = ${d}`);
 } else if (cmd === 'check-pass') {
   const o = jr('private/pass/decisions.json') || {}; const bad = [];
   for (const c of PASS_ORDER) {
