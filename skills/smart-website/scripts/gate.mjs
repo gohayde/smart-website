@@ -71,16 +71,33 @@ function required(n) {
     default: return [];
   }
 }
-function verifyReceipts(n) {
+const MUTABLE_RE = /^(src|dist|out|public|content)\//;
+// Files a later phase edits on purpose (the score loop fixes src and rebuilds dist). An earlier phase's receipt must not re-hash them when a LATER phase asks;
+// the final state is held by the later phases' own receipts (lint-tokens-final, the export digest that Hadi's yes is tied to).
+const laterWriterExists = (filePath, afterSeq) => receipts().some(r => r.status === 'ok' && !registryProblem(r) && r.seq > afterSeq && (r.writes || []).some(w => w.path.replace(/\\/g, '/') === filePath.replace(/\\/g, '/')));
+function verifyReceipts(n, { forEarlier = false } = {}) {
   const bad = [];
   for (const id of required(n)) {
     const r = latest(id);
     if (!r && badLatest(id)) { bad.push(`${badLatest(id)}; a receipt that does not match the registry does not count`); continue; }
     if (!r) { bad.push(`missing receipt "${id}" (node scripts/run-skill.mjs ... --id ${id}); a file existing is not proof the step ran`); continue; }
-    for (const rd of r.reads || []) { if (!ex(rd.path)) bad.push(`receipt "${id}": input ${rd.path} is gone`); else if (sha(rd.path) !== rd.sha256) bad.push(`receipt "${id}": input ${rd.path} was edited after the check ran; run the check again`); }
+    for (const rd of r.reads || []) {
+      const norm = rd.path.replace(/\\/g, '/');
+      if (!ex(rd.path)) bad.push(`receipt "${id}": input ${rd.path} is gone`);
+      else if (sha(rd.path) !== rd.sha256) {
+        if (forEarlier && n >= 6 && MUTABLE_RE.test(norm)) continue;
+        if (forEarlier && n === 5 && pagesOpened() && /^(SECTION-MAP\.json|RHYTHM\.md)$/.test(norm)) continue;
+        bad.push(`receipt "${id}": input ${rd.path} was edited after the check ran; run the check again`);
+      }
+    }
     for (const w of r.writes || []) {
+      const norm = w.path.replace(/\\/g, '/');
       if (!ex(w.path)) bad.push(`receipt "${id}": output ${w.path} is gone`);
-      else if (sha(w.path) !== w.sha256) bad.push(`receipt "${id}": ${w.path} was edited after the receipt (hash differs). Re-run the owner skill, or make a new receipt with --reason "<why>"`);
+      else if (sha(w.path) !== w.sha256) {
+        if (forEarlier && n >= 6 && MUTABLE_RE.test(norm)) continue;
+        if (!forEarlier && n === 8 && MUTABLE_RE.test(norm) && laterWriterExists(norm, r.seq)) continue;
+        bad.push(`receipt "${id}": ${w.path} was edited after the receipt (hash differs). Re-run the owner skill, or make a new receipt with --reason "<why>"`);
+      }
     }
   }
   return bad;
@@ -232,10 +249,10 @@ function exportProblems(e) {
   return out;
 }
 // Full verification of a phase that was logged done: files, receipts, approved hashes.
-function verifyDone(i, e) {
+function verifyDone(i, e, { forEarlier = false } = {}) {
   if (e.backfill) return []; // backfilled: nothing to verify, and status and phase 9 say so
   const b = verify(i);
-  b.push(...verifyReceipts(i));
+  b.push(...verifyReceipts(i, { forEarlier }));
   if (e.exportDigest) {
     const x = json('private/EXPORT.json'); const cur = digestDir(EXPORT_DIR);
     if (!x || x.digest !== e.exportDigest) b.push(`the export changed after Hadi approved it (approved ${String(e.exportDigest).slice(0, 12)}, now ${x && x.digest ? String(x.digest).slice(0, 12) : 'none'}); get a new yes on the new export`);
@@ -260,7 +277,7 @@ if (cmd === 'status') {
 } else if (cmd === 'check') {
   const n = Number(p); if (!Number.isInteger(n) || n < 0 || n >= NAMES.length) { console.log(`phase must be 0 to ${NAMES.length - 1}`); process.exit(2); }
   const m = doneMap(); const miss = [];
-  for (let i = 0; i < n; i++) { if (!m[i]) { miss.push(`phase ${i} (${NAMES[i]}) is not logged done`); continue; } const b = verifyDone(i, m[i]); if (b.length) miss.push(`phase ${i} outputs or receipts changed or removed: ${b.join('; ')}`); }
+  for (let i = 0; i < n; i++) { if (!m[i]) { miss.push(`phase ${i} (${NAMES[i]}) is not logged done`); continue; } const b = verifyDone(i, m[i], { forEarlier: true }); if (b.length) miss.push(`phase ${i} outputs or receipts changed or removed: ${b.join('; ')}`); }
   if (n === 9 && Object.values(m).some(e => e.backfill && !e.predates)) miss.push('a backfilled gate exists: phase 9 refuses');
   if (n >= 6) for (const i of [3, 4, 5]) if (m[i] && m[i].backfill && !m[i].predates) miss.push(`phase ${i} (${NAMES[i]}) was BACKFILLED, NOT VERIFIED. The build may not start on an unverified look, sitemap or mock. Reopen it and redo it with receipts`);
   if (n > 0) miss.push(...stateProblems({}));
@@ -280,7 +297,7 @@ if (cmd === 'status') {
   if (needsApproval(n) && !flag('--approved')) bad.push('this phase needs Hadi\'s explicit yes: pass --approved "<exact version he approved>"');
   if (needsApproval(n) && !flag('--approved-quote')) bad.push('log his own words with the yes: --approved-quote "<what he wrote, e.g. I think I approved it>" [--approved-ref "<date or message id>"]. A yes in words counts when a card was never tapped; a vague maybe ("don\'t do anything") is a HOLD, not a yes');
   if (needsApproval(n) && /\b(hold|pause|don.t do anything|do nothing|not yet|stop)\b/i.test(flag('--approved-quote', ''))) bad.push('the quoted words contain a hold ("' + flag('--approved-quote') + '"); get a clean yes first');
-  const m = doneMap(); for (let i = 0; i < n; i++) { if (!m[i]) { bad.push(`earlier phase ${i} (${NAMES[i]}) is not logged done`); continue; } if (!m[i].backfill) { const b = verifyDone(i, m[i]); if (b.length) bad.push(`earlier phase ${i} is no longer valid: ${b[0]}`); } }
+  const m = doneMap(); for (let i = 0; i < n; i++) { if (!m[i]) { bad.push(`earlier phase ${i} (${NAMES[i]}) is not logged done`); continue; } if (!m[i].backfill) { const b = verifyDone(i, m[i], { forEarlier: true }); if (b.length) bad.push(`earlier phase ${i} is no longer valid: ${b[0]}`); } }
   if (n === 9 && Object.values(m).some(e => e.backfill && !e.predates)) bad.push('a backfilled gate exists: phase 9 refuses');
   if (bad.length) { console.log(`NOT DONE: phase ${n} (${NAMES[n]}).\n- ` + bad.join('\n- ')); process.exit(1); }
   mkdirSync('private', { recursive: true });
@@ -297,7 +314,7 @@ if (cmd === 'status') {
   const door = p; const m = doneMap(); const miss = [];
   const need = door === 'merge' ? 10 : (lane() === 'base' ? 5 : 6);
   if (door === 'build' && (process.env.CI || process.env.CF_PAGES)) { console.log('guard build: running in CI (private/ is not there). The merge door (gate.mjs guard merge) is the enforcement; skipping here'); process.exit(0); }
-  for (let i = 0; i < need; i++) { if (!m[i]) { miss.push(`phase ${i} (${NAMES[i]}) is not logged done`); continue; } const b = verifyDone(i, m[i]); if (b.length) miss.push(`phase ${i}: ${b[0]}`); }
+  for (let i = 0; i < need; i++) { if (!m[i]) { miss.push(`phase ${i} (${NAMES[i]}) is not logged done`); continue; } const b = verifyDone(i, m[i], { forEarlier: i < need - 1 }); if (b.length) miss.push(`phase ${i}: ${b[0]}`); }
   if (door === 'merge') for (const [i, e] of Object.entries(m)) if (e.backfill && !e.predates) miss.push(`phase ${i} is BACKFILLED, NOT VERIFIED`);
   if (door !== 'merge') for (const i of [3, 4, 5]) if (m[i] && m[i].backfill && !m[i].predates) miss.push(`phase ${i} was BACKFILLED; the build door stays shut`);
   if (door === 'push') { let d = spawnSync('git', ['diff', '--name-only', '@{upstream}...HEAD'], { encoding: 'utf8' }); if (d.status !== 0) d = spawnSync('git', ['diff', '--name-only', 'origin/HEAD...HEAD'], { encoding: 'utf8' }); if (d.status !== 0) d = spawnSync('git', ['show', '--name-only', '--pretty=', 'HEAD'], { encoding: 'utf8' }); const touched = d.status === 0 ? d.stdout.split('\n').some(f => /^(src|public)\//.test(f)) : true; if (!touched) { console.log('guard push: no site files in this push, open'); process.exit(0); } }
