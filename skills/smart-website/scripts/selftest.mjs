@@ -99,7 +99,7 @@ r = spawnSync('node', [join(S, 'check-reply.mjs'), '--lint-commands', join(S, '.
   let tl;
   if (process.platform !== 'win32') {
     w('fakegem.sh', '#!/bin/sh\nif [ "$1" = "--help" ]; then echo "  -p, --prompt   run non-interactively"; echo "  --yolo   auto-approve"; exit 0; fi\necho "Error: permission denied, cannot write files without approval" >&2; exit 1\n'); chmodSync(join(dir, 'fakegem.sh'), 0o755);
-    w('fakecodex.sh', '#!/bin/sh\nif [ "$1" = "--version" ]; then echo codex-fake; exit 0; fi\nif [ "$2" = "--help" ]; then echo "  --full-auto"; exit 0; fi\necho "a tiny diff" > probe.patch\nexit 0\n'); chmodSync(join(dir, 'fakecodex.sh'), 0o755);
+    w('fakecodex.sh', '#!/bin/sh\nif [ "$1" = "--version" ]; then echo codex-fake; exit 0; fi\nif [ "$2" = "--help" ]; then echo "  --sandbox  --skip-git-repo-check"; exit 0; fi\ncat >/dev/null; case "$*" in *" - "*|*" -") ;; *) exit 3;; esac\necho "a tiny diff" > probe.patch\nexit 0\n'); chmodSync(join(dir, 'fakecodex.sh'), 0o755);
     r = spawnSync('node', [join(S, 'check-tools.mjs')], { cwd: dir, encoding: 'utf8', env: { ...process.env, SW_GEMINI_BIN: join(dir, 'fakegem.sh'), SW_CODEX_BIN: join(dir, 'fakecodex.sh') } });
     tl = JSON.parse(readFileSync(join(dir, 'private/tools.json'), 'utf8')); t('check-tools records gemini: blocked with the reason', tl.seats.gemini.status === 'blocked' && /permission denied/.test(tl.seats.gemini.reason || ''), JSON.stringify(tl.seats.gemini));
     t('check-tools gives Codex the same unattended write test (fake codex that writes probe.patch: ok)', tl.seats.codex.status === 'ok', JSON.stringify(tl.seats.codex));

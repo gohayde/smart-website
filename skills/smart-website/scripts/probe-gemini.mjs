@@ -42,11 +42,12 @@ export function probeCodex(bin, timeoutSec = 180) {
   if (!bin) return { status: 'missing', reason: 'no codex binary found' };
   const sh = needsShell(bin); const help = spawnSync(bin, ['exec', '--help'], { encoding: 'utf8', shell: sh }); const h = (help.stdout || '') + (help.stderr || '');
   if (help.error || (help.status !== 0 && !h.trim())) return { status: 'missing', reason: `${bin} exec --help did not run`, bin };
-  const auto = /--full-auto/.test(h) ? ['--full-auto'] : (/--sandbox/.test(h) ? ['--sandbox', 'workspace-write'] : null);
+  const auto = /--sandbox/.test(h) ? ['--sandbox', 'workspace-write'] : (/--full-auto/.test(h) ? ['--full-auto'] : null);
   if (!auto) return { status: 'blocked', reason: 'no --full-auto or --sandbox flag in `codex exec --help`, so it cannot write files unattended', bin };
   const dir = mkdtempSync(join(tmpdir(), 'sw-codex-probe-')); const g = spawnSync('git', ['worktree', 'add', '--detach', dir], { encoding: 'utf8' }); const wt = g.status === 0;
   const prompt = 'Probe, do not ask me anything. Write a file named probe.patch in the current folder containing a tiny unified diff, or the single word NOPATCH followed by one line why. Then stop.';
-  const r = spawnSync(bin, ['exec', ...auto, ...(/--skip-git-repo-check/.test(h) ? ['--skip-git-repo-check'] : []), prompt], { cwd: dir, encoding: 'utf8', timeout: timeoutSec * 1000, shell: sh });
+  // The prompt goes in on stdin (`-`): codex is a .cmd wrapper on Windows, a shell splits a long prompt at its spaces.
+  const r = spawnSync(bin, ['exec', ...auto, ...(/--skip-git-repo-check/.test(h) ? ['--skip-git-repo-check'] : []), '-'], { cwd: dir, input: prompt, encoding: 'utf8', timeout: timeoutSec * 1000, shell: sh });
   const out = ((r.stdout || '') + (r.stderr || '')).trim(); const pf = join(dir, 'probe.patch'); const wrote = existsSync(pf) && statSync(pf).size > 0;
   const res = wrote ? { status: 'ok', reason: 'wrote probe.patch unattended', bin } : { status: 'blocked', bin, reason: r.error && r.error.code === 'ETIMEDOUT' ? `did not finish unattended in ${timeoutSec}s` : (out.split('\n').filter(l => /permission|denied|approve|sign.?in|log.?in|auth|expired|quota|sandbox|not allowed|trust/i.test(l)).pop() || out.split('\n').pop() || `exit ${r.status}, no patch written`).slice(0, 200) };
   try { if (wt) spawnSync('git', ['worktree', 'remove', '--force', dir]); rmSync(dir, { recursive: true, force: true }); } catch {}
