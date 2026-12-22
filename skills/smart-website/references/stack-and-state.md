@@ -7,7 +7,7 @@ One place for the contracts every phase relies on. Why: the modules were written
 2. `SKILL.md` ground rules.
 3. `SCOPE.md` (what is in or out, backend).
 4. `SITEMAP.json` (pages, routes, sections per page).
-5. `BRAND-KIT.md` and `DESIGN.md` (tokens, fonts, radius, buttons). `DESIGN.md` is seeded in phase 5 from the approved brand kit and updated, never created from scratch, in phase 8.
+5. `BRAND-KIT.md` and `DESIGN.md` (tokens, fonts, radius, buttons). `DESIGN.md` is written in phase 3 (`/smart-website:style`, `/impeccable document`) and updated, never created from scratch, in phase 8.
 6. The reference, base template or direction brief (layout shell).
 7. The approved mock (sections the reference lacks; in the from-scratch lane it locks the layouts).
 8. Module text. Ignore any module part about manual-only runs, auto-deploy, approving JSON, client sends, or the old 11-phase workflow.
@@ -50,7 +50,7 @@ Statuses: not started, in progress, waiting for Hadi, done. Write a `pending` li
 | `private/COMPETITORS.md`, `private/reference/BREAKDOWN.md` or `private/DIRECTION-BRIEF.md` | Phase 2 | phases 3 to 7 |
 | `SITEMAP.json` | Phase 4 (sitemap-builder) | design-mocks, build |
 | `content/<slug>.json` per page | Phase 4 (website-pass) | design-mocks, build |
-| `BRAND-KIT.md`, `DESIGN.md` | Phase 5 | build, scoring |
+| `BRAND-KIT.md`, `DESIGN.md` | Phase 3 | build, scoring |
 | `private/score-N.md` | Phase 7 | handoff |
 | `RHYTHM.md`, `private/REQUIRED-SECTIONS.md`, `private/rhythm-strip.png`, `private/CUT-LOG.md` | Phases 4 and 5 (`references/cohesion.md`) | build, scoring |
 These are working files. Hadi never reviews them; he only approves pictures.
@@ -67,7 +67,7 @@ One module, three adapters, same interface, so pages never change when the backe
 - A click is not proof. The check passes only when the lead is seen arriving (or the WhatsApp message is seen correct).
 
 ## Pages in scope (every project)
-Home, one page per service, About, Contact, a legal page (privacy), 404, thank-you state. Mock one page per distinct layout (Home, service, About, Contact), not only Home. Build and score every page, at least at 1440 and 390.
+Home, one page per service, About, Contact, a legal page (privacy), 404, thank-you state. Home first (the default): mock, build and score Home; the other pages follow in `/smart-website:pages` from the same design, at least at 1440 and 390.
 
 ## No time targets
 Quality first. There is no time budget or speed lane. Log real active time per phase in `WORKFLOW.md` only for information. Never skip a check or a gate to save time.

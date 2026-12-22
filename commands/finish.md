@@ -14,12 +14,12 @@ Run every `node scripts/...` line from the project root; the scripts sit in the 
 ## The gate it opens
 `node scripts/gate.mjs done 8`. Needs `impeccable-polish-finish`, `impeccable-harden-finish`, `impeccable-clarify-finish`, `brief-check-clarify`, `lint-tokens-final`, `check-links-final`, `checker`, `lighthouse`, `contact-test`, `export`.
 
-## Receipts it needs (moved from the SKILL.md table; the gate line above lists the 0.6.0 ids)
+## How the receipts are made
 `R` = `node scripts/run-skill.mjs`. Slash sub-skills use the three-step form (begin, run, finish with `--ran-by`). Scripts use `--exec`.
 
 | Phase | Receipts (id: what makes it) |
 | --- | --- |
-| 8 | In this order: `impeccable-polish-finish`, `impeccable-harden-finish`, `impeccable-clarify-finish` (all code changes), `lint-tokens-final`, `checker` (ONE: Hallmark or Taste), `lighthouse`, `contact-test`, `export` (private/EXPORT.json and `private/export-shots/` of that exact export). `modules/site-qa` and `modules/hunt-hidden-errors` are checklists read during these steps; they call nothing. |
+| 8 | In this order: `impeccable-polish-finish`, `impeccable-harden-finish`, `impeccable-clarify-finish` (all code changes), `lint-tokens-final`, `checker` (ONE: Hallmark or Taste), `lighthouse`, `contact-test`, `export` (`node scripts/export-site.mjs --writes private/EXPORT.json`; the record holds the build digest and commit, and `private/export-shots/` are screenshots of that exact export). `modules/site-qa` and `modules/hunt-hidden-errors` are checklists read during these steps; they call nothing. |
 
 ## Sub-skill commands and who runs them
 | Step | Command | Who runs it |
@@ -38,12 +38,12 @@ Every question is ONE button card (2 to 4 options, my pick first and marked (Rec
 - One card for an unmatched brief claim you cannot fix by editing the copy: "The client never said X. Leave it out or approve it as an assumption?" Options: Leave it out (Recommended) / Approve as an assumption.
 - `final-look` is asked in `/smart-website:handoff`.
 
-## The phase text (moved from SKILL.md 0.5.1, ids updated; the 0.6.0 notes below win where they differ)
+## Procedure
 Order: (a) all code-changing work first, in the order of the phase 8 receipts: `/impeccable polish`, `harden`, `clarify`, each with its receipt, using `modules/site-qa` and `modules/hunt-hidden-errors` as checklists (one council pass for the hidden-error hunt, through `scripts/council-gate.mjs`), then `/impeccable extract` and a final `/impeccable document` receipt with `--reason` if `DESIGN.md` must change. (b) Cut the final export and record its id (commit or build hash). (c) Verify that export, once each:
 1. The one checker (Hallmark linter or Taste gate, not both). Fix every Floor failure; any fix makes a new export, so rerun only the affected checks.
 2. **Leftover sweep:** every page and component for `[` placeholders, "Lorem ipsum", `$[PRICE]`, any previous client's name, city, phone or tracking ID.
 3. **Local-search readiness** on the static export, as defined in `references/stack-and-state.md` (route inventory, links, unique titles and descriptions, fact-backed schema, canonicals, preview is `noindex`). Details in `modules/launch-site` (website parts only).
-4. **Performance:** Lighthouse mobile once on Home and one service page (reused from `site-qa`; rerun only for a new export): Performance 90+, report LCP, CLS, hero and font transfer bytes, say they are lab results.
+4. **Performance:** Lighthouse mobile once on Home (and one service page once the other pages exist) (reused from `site-qa`; rerun only for a new export): Performance 90+, report LCP, CLS, hero and font transfer bytes, say they are lab results.
 5. **Contact route end to end** with the real adapter, including the WhatsApp conversion rules in `references/stack-and-state.md`; test lead arrives or the encoded draft is correct (Arabic and emoji); each event fires once and not on invalid or duplicate attempts.
 6. Preview link: `modules/locallink`.
-Write `private/EXPORT.json` (`{"id": "<hash>", "checks": {"checker":"pass","leftoverSweep":"pass","localSearch":"pass","lighthouse":"pass","contactRoute":"pass"}}`), then `node scripts/gate.mjs done 8`. Show Hadi screenshots of that same export and record his approval against its id.
+Cut the export with `node scripts/export-site.mjs` (receipt `export`; it hashes the real build output, names the commit and refuses while the source is uncommitted), then record each result for that digest: `node scripts/export-site.mjs --check checker=pass --check leftoverSweep=pass --check localSearch=pass --check lighthouse=pass --check contactRoute=pass`. A new build or commit changes the digest and clears the checks, so a fix means a new export and a re-run of only the affected checks. Then `node scripts/gate.mjs done 8`. Show Hadi screenshots of that same export and record his approval against its id.

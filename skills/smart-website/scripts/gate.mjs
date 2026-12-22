@@ -16,6 +16,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { registryProblem } from './registry.mjs';
+import { digestDir, buildDirName, gitHead } from './export-lib.mjs';
 import { stateProblems, readState } from './state.mjs';
 import { PASS_ORDER } from './registry.mjs';
 import { replyProblems } from './check-reply.mjs';
@@ -194,8 +195,9 @@ function verify(n) {
     for (let i = 1; i < PASS_ORDER.length; i++) bad.push(...orderBad(`impeccable-${PASS_ORDER[i - 1]}-pass`, `impeccable-${PASS_ORDER[i]}-pass`, 'the pass order'));
     if (last && ex(last)) { const r = json(last); const f = r && r.floor ? Object.entries(r.floor).filter(([, v]) => v === 'FAIL').map(([k]) => k) : ['unreadable report']; if (f.length) bad.push('audit Floor failures: ' + f.join(', ')); }
   }
-  if (n === 8) { bad.push(...orderBad('impeccable-clarify-finish', 'brief-check-clarify', 'clarify may reword but not add a claim, so the brief check runs AFTER it'), ...orderBad('impeccable-harden-finish', 'impeccable-clarify-finish', 'harden comes before clarify')); if (!files('private/export-shots', /\.png$/i).length) bad.push('private/export-shots/ has no screenshots of the exact export'); const e = json('private/EXPORT.json'); if (!e || !e.id) bad.push('private/EXPORT.json needs {"id": "<commit or build hash>", "checks": {...}}'); else for (const k of ['checker', 'leftoverSweep', 'localSearch', 'lighthouse', 'contactRoute']) if (!e.checks || e.checks[k] !== 'pass') bad.push(`EXPORT.json checks.${k} is not "pass"`); }
+  if (n === 8) { bad.push(...orderBad('impeccable-clarify-finish', 'brief-check-clarify', 'clarify may reword but not add a claim, so the brief check runs AFTER it'), ...orderBad('impeccable-harden-finish', 'impeccable-clarify-finish', 'harden comes before clarify')); if (!files('private/export-shots', /\.png$/i).length) bad.push('private/export-shots/ has no screenshots of the exact export'); const e = json('private/EXPORT.json'); if (!e || !e.digest) bad.push('private/EXPORT.json is missing or has no digest: cut it with `node scripts/export-site.mjs` (it hashes the real build output and names the commit)'); else { bad.push(...exportProblems(e)); } if (e && e.digest) for (const k of ['checker', 'leftoverSweep', 'localSearch', 'lighthouse', 'contactRoute']) if (!e.checks || e.checks[k] !== 'pass') bad.push(`EXPORT.json checks.${k} is not "pass"`); }
   if (n === 9) {
+    { const e9 = json('private/EXPORT.json'); if (!e9 || !e9.digest) bad.push('private/EXPORT.json is missing: cut it with node scripts/export-site.mjs'); else bad.push(...exportProblems(e9)); }
     need('HANDOFF.md', 200); const ho = ex('HANDOFF.md') ? readFileSync('HANDOFF.md', 'utf8') : '';
     for (const k of ['Accepted findings', 'Assumptions', 'Open client items', 'Skipped or backfilled']) if (!new RegExp(k, 'i').test(ho)) bad.push(`HANDOFF.md has no "${k}" section`);
     const sk = ((ex('WORKFLOW.md') ? readFileSync('WORKFLOW.md', 'utf8') : '').match(/##\s*What we skipped and why\s*\n([\s\S]*?)(\n##\s|$)/i) || [])[1];
@@ -210,11 +212,20 @@ function verify(n) {
 
 const RED = s => `\x1b[31m${s}\x1b[0m`, YEL = s => `\x1b[33m${s}\x1b[0m`;
 const approvedFiles = n => n === 3 && lane() === 'base' ? [] : n === 9 ? files('private/export-shots', /\.(png|jpe?g)$/i).map(f => 'private/export-shots/' + f) : n === 3 ? ['private/style-sheet.png'] : n === 5 ? [...files('private/mocks', /\.(png|jpe?g)$/i).map(f => 'private/mocks/' + f), ...files('private/populated', /\.(png|jpe?g)$/i).map(f => 'private/populated/' + f), ...files('private/sbs', /\.(png|jpe?g)$/i).map(f => 'private/sbs/' + f), ...files('private', /^rhythm-strip\.(png|jpe?g)$/i).map(f => 'private/' + f)] : [];
+// The export record must describe the build output that is on disk now and the commit that is checked out (v0.6.0: approval is tied to one exact export).
+function exportProblems(e) {
+  const out = []; const cur = digestDir(e.buildDir || buildDirName());
+  if (!cur || !cur.files) out.push(`the build output ${e.buildDir || buildDirName()}/ is gone; the export it described cannot be verified`);
+  else if (cur.digest !== e.digest) out.push(`the build output changed after the export was cut (digest ${cur.digest.slice(0, 12)} now, ${String(e.digest).slice(0, 12)} recorded). Run \`node scripts/export-site.mjs\` again and re-run the checks on that export`);
+  const head = gitHead(); if (head && e.commit && e.commit !== 'no-git' && e.commit !== head) out.push(`HEAD is ${head.slice(0, 10)} but the export was cut from ${String(e.commit).slice(0, 10)}; cut the export again from the commit you are releasing`);
+  return out;
+}
 // Full verification of a phase that was logged done: files, receipts, approved hashes.
 function verifyDone(i, e) {
   if (e.backfill) return []; // backfilled: nothing to verify, and status and phase 9 say so
   const b = verify(i);
   b.push(...verifyReceipts(i));
+  if (e.exportDigest) { const x = json('private/EXPORT.json'); if (!x || x.digest !== e.exportDigest) b.push(`the export changed after Hadi approved it (approved ${String(e.exportDigest).slice(0, 12)}, now ${x && x.digest ? String(x.digest).slice(0, 12) : 'none'}); get a new yes on the new export`); }
   if (e.approvedHashes) for (const [f, h] of Object.entries(e.approvedHashes)) { if (!ex(f)) b.push(`approved file ${f} is gone`); else if (sha(f) !== h) b.push(`${f} changed after Hadi approved it; the yes covered the older version. Get a new yes and re-run done ${i}`); }
   return b;
 }
@@ -260,7 +271,7 @@ if (cmd === 'status') {
   mkdirSync('private', { recursive: true });
   const approvedHashes = {}; for (const f of approvedFiles(n)) approvedHashes[f] = sha(f);
   const sec = json('SECTION-MAP.json'); const sectionSig = n === 5 && sec && sec.routes ? createHash('sha256').update(JSON.stringify(Object.entries(sec.routes).filter(([k]) => k === 'home').map(([k, v]) => [k, v.map(r => r.section_id)]))).digest('hex').slice(0, 16) : undefined;
-  const entry = { event: 'done', phase: n, name: NAMES[n], at: new Date().toISOString(), commit: commit(), approved: flag('--approved'), approvedQuote: flag('--approved-quote'), approvedRef: flag('--approved-ref'), approvedHashes: Object.keys(approvedHashes).length ? approvedHashes : undefined, sectionSig, note: flag('--note', ''), backfill: backfill || undefined, predates: backfill && predates ? predates : undefined, lane: n === 1 ? flag('--lane', 'scratch') : undefined };
+  const entry = { event: 'done', phase: n, name: NAMES[n], at: new Date().toISOString(), commit: commit(), approved: flag('--approved'), approvedQuote: flag('--approved-quote'), approvedRef: flag('--approved-ref'), approvedHashes: Object.keys(approvedHashes).length ? approvedHashes : undefined, sectionSig, exportDigest: n >= 8 ? ((json('private/EXPORT.json') || {}).digest || undefined) : undefined, exportCommit: n >= 8 ? ((json('private/EXPORT.json') || {}).commit || undefined) : undefined, note: flag('--note', ''), backfill: backfill || undefined, predates: backfill && predates ? predates : undefined, lane: n === 1 ? flag('--lane', 'scratch') : undefined };
   appendFileSync(LOG, JSON.stringify(entry) + '\n');
   if (ex('WORKFLOW.md')) appendFileSync('WORKFLOW.md', `\n- ${entry.at.slice(0, 10)} phase ${n} (${NAMES[n]}) ${backfill ? 'BACKFILLED, NOT VERIFIED (' + backfill + ')' : 'verified done with receipts'}; commit ${entry.commit}${entry.approved ? '; Hadi approved: ' + entry.approved : ''}${entry.note ? '; ' + entry.note : ''}`);
   console.log(`logged: phase ${n} (${NAMES[n]}) ${backfill ? RED('BACKFILLED, NOT VERIFIED') : 'done'}`);
@@ -279,6 +290,11 @@ if (cmd === 'status') {
   miss.push(...stateProblems({}));
   if (miss.length) { console.log(`GUARD ${door.toUpperCase()} CLOSED. The workflow has not earned this step.\n- ` + miss.join('\n- ')); process.exit(1); }
   console.log(`guard ${door} open`);
+} else if (cmd === 'export-check') {
+  // The release check on its own (CI can run it): does the build on disk match the export record and the checked-out commit?
+  const e = json('private/EXPORT.json'); const bad = !e || !e.digest ? ['private/EXPORT.json is missing: cut it with node scripts/export-site.mjs'] : exportProblems(e);
+  const m9 = doneMap()[9]; if (m9 && m9.exportDigest && e && e.digest !== m9.exportDigest) bad.push(`the export is not the one Hadi approved (approved ${String(m9.exportDigest).slice(0, 12)}, now ${String(e.digest).slice(0, 12)})`);
+  if (bad.length) { console.log('EXPORT CHECK FAIL\n- ' + bad.join('\n- ')); process.exit(1); } console.log('export check ok: ' + e.digest.slice(0, 12));
 } else if (cmd === 'pages-open') {
   // Home first is the default. The rest of the site starts only when Hadi approved Home WITH the client's feedback in hand.
   const q = flag('--approved-quote'); const m = doneMap(); const bad = [];
@@ -298,4 +314,4 @@ if (cmd === 'status') {
 } else if (cmd === 'reopen') {
   mkdirSync('private', { recursive: true });
   appendFileSync(LOG, JSON.stringify({ event: 'reopen', phase: Number(p), at: new Date().toISOString(), note: flag('--note', '') }) + '\n'); console.log('reopened', p);
-} else { console.log('usage: gate.mjs status | check <n> | done <n> [--approved v --approved-quote "his words"] [--note t] [--lane l] [--backfill "reason"] | guard build|push|merge | pages-open --approved-quote ".." --feedback ".." | reopen <n>'); process.exit(2); }
+} else { console.log('usage: gate.mjs status | export-check | check <n> | done <n> [--approved v --approved-quote "his words"] [--note t] [--lane l] [--backfill "reason"] | guard build|push|merge | pages-open --approved-quote ".." --feedback ".." | reopen <n>'); process.exit(2); }

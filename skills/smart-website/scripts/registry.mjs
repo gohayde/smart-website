@@ -21,16 +21,21 @@ export const IMPECCABLE = {
 };
 export const PASS_ORDER = ['typeset', 'layout', 'colorize', 'animate', 'delight', 'distill', 'adapt', 'optimize', 'polish'];
 const phaseDone = n => { try { const m = {}; for (const l of readFileSync('private/phase-log.jsonl', 'utf8').split('\n').filter(Boolean)) { const e = JSON.parse(l); if (e.event === 'done') m[e.phase] = e; if (e.event === 'reopen') delete m[e.phase]; } return !!m[n]; } catch { return false; } };
-function impeccableProblem(r) {
-  const m = r.id.match(/^impeccable-([a-z]+)-([a-z0-9-]+)$/);
-  if (!m) return `receipt id "${r.id}" must be impeccable-<command>-<stage>, for example impeccable-typeset-pass (stages: see references/impeccable-stages.md)`;
+// Checks that can be made BEFORE the command runs (used by run-impeccable.mjs and again when the receipt is read).
+export function stageProblem(id) {
+  const m = id.match(/^impeccable-([a-z]+)-([a-z0-9-]+)$/);
+  if (!m) return `receipt id "${id}" must be impeccable-<command>-<stage>, for example impeccable-typeset-pass (stages: see references/impeccable-stages.md)`;
   const [, cmd, stage] = m; const row = IMPECCABLE[cmd];
   if (!row) return `"${cmd}" is not an Impeccable command in references/impeccable-stages.md`;
   if (row.notUsed) return `/impeccable ${cmd} is NOT USED for local-business sites (references/impeccable-stages.md)`;
   if (!(row.stages.includes(stage) || (row.stages.includes('*') && stage !== 'pass'))) return `/impeccable ${cmd} may not run at stage "${stage}"; allowed: ${row.stages.join(', ')} (references/impeccable-stages.md)`;
   if (row.home && !phaseDone(6)) return `/impeccable ${cmd} needs Home built first (gate 6 is not done). Nothing in the pass runs before Home exists`;
-  if (row.card) { const c = jr(`private/cards/${r.id}-use.json`); if (!c || !/^(yes|use|apply)/i.test(c.answer || '')) return `/impeccable ${cmd} is NOT USED by default. It needs a critique card that Hadi answered yes, saved as private/cards/${r.id}-use.json (node scripts/cards.mjs record)`; }
-  if (stage === 'pass') { const need = ['.patch', '-before.png', '-after.png']; const w = (r.writes || []).map(x => x.path); for (const n of need) if (!w.some(p => p.endsWith(n))) return `receipt "${r.id}" is a propose-only pass: --writes must include the patch and both pictures (<name>${n} missing)`; if (r.srcChanged) return `receipt "${r.id}": the pass changed source files (src, public or content) between begin and finish. A pass command only PROPOSES a patch; Hadi's card decides what is applied`; }
+  if (row.card) { const c = jr(`private/cards/${id}-use.json`); if (!c || !/^(yes|use|apply)/i.test(c.answer || '')) return `/impeccable ${cmd} is NOT USED by default. It needs a critique card that Hadi answered yes, saved as private/cards/${id}-use.json (node scripts/cards.mjs record)`; }
+  return '';
+}
+function impeccableProblem(r) {
+  const sp = stageProblem(r.id); if (sp) return sp; const stage = r.id.match(/^impeccable-([a-z]+)-([a-z0-9-]+)$/)[2], cmd = r.id.match(/^impeccable-([a-z]+)-/)[1];
+  if (stage === 'pass') { const need = ['.patch', '-before.png', '-after.png', `${cmd}.json`]; const w = (r.writes || []).map(x => x.path); for (const n of need) if (!w.some(p => p.endsWith(n))) return `receipt "${r.id}" is a propose-only pass: --writes must include the patch, both pictures and the private/pass/<name>.json record (<name>${n} missing); run-impeccable.mjs makes all four`; if (r.srcChanged) return `receipt "${r.id}": the pass changed source files (src, public or content) between begin and finish. A pass command only PROPOSES a patch; Hadi's card decides what is applied`; }
   return ranByProblem(r);
 }
 // Who ran it. Rule: Gemini runs every Impeccable command. If Gemini is not ok, the :setup card records ONE fallback decision (codex, else claude).
@@ -51,7 +56,7 @@ const script = (cmd, skill = 'smart-website') => ({ skill, mode: 'exec', exec: n
 export const REGISTRY = [
   [/^tool-check$/, script('check-tools.mjs')],
   [/^lane$/, script('set-lane.mjs')],
-  [/^research-competitors$|^reference-breakdown$|^style-sheet-image$|^sitemap-builder$|^website-pass$|^approval$|^handoff$|^contact-test$|^export$|^score-\d+$/, { skill: 'smart-website', mode: 'handoff' }],
+  [/^research-competitors$|^reference-breakdown$|^style-sheet-image$|^sitemap-builder$|^website-pass$|^approval$|^handoff$|^contact-test$|^score-\d+$/, { skill: 'smart-website', mode: 'handoff' }],
   [/^checker$/, { skill: /^(smart-website|hallmark|taste)$/ }],
   [/^critique-\d+$/, { skill: 'impeccable', mode: 'handoff', extra: ranByProblem }],
   [/^rhythm$/, script('check-cohesion.mjs')],
@@ -65,6 +70,7 @@ export const REGISTRY = [
   [/^check-links-(\d+|final)$/, script('check-links.mjs')],
   [/^pass-decisions$/, { ...script('cards.mjs'), extra: r => /\bcheck-pass\b/.test(r.execCommand || '') ? '' : `receipt "${r.id}" must run cards.mjs check-pass` }],
   [/^build$/, { skill: 'smart-website', mode: 'exec', exec: /^\s*(npm run build|pnpm build|yarn build|npx astro build|astro build|node\s+[^\s;&|#`<>$]*build[^\s;&|#`<>$]*)(\s|$)/, noMeta: true }],
+  [/^export$/, script('export-site.mjs')],
   [/^lint-tokens(-\d+|-final)?$/, script('lint-tokens.mjs')],
   [/^audit-page-\d+$/, script('audit-page.mjs')],
   [/^check-rhythm-\d+$/, script('check-rhythm.mjs')],

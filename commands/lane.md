@@ -14,7 +14,7 @@ Run every `node scripts/...` line from the project root; the scripts sit in the 
 ## The gate it opens
 `node scripts/gate.mjs done 1 --lane base|reference|scratch`. Needs the `lane` receipt and `Lane:` in WORKFLOW.md.
 
-## Receipts it needs (moved from the SKILL.md table; the gate line above lists the 0.6.0 ids)
+## How the receipts are made
 `R` = `node scripts/run-skill.mjs`. Slash sub-skills use the three-step form (begin, run, finish with `--ran-by`). Scripts use `--exec`.
 
 | Phase | Receipts (id: what makes it) |
@@ -32,7 +32,7 @@ Every question is ONE button card (2 to 4 options, my pick first and marked (Rec
 - `do-you-have-a-template`: "Do you have a template?" Yes, use the base (Recommended when one is qualified) / No.
 - `do-you-have-a-reference` (only if no template): "Do you have a reference?" Yes, image or link / No, create from scratch (Recommended when none) / Show me options from the best competitors.
 
-## The phase text (moved from SKILL.md 0.5.1, ids updated; the 0.6.0 notes below win where they differ)
+## Procedure
 First popup: "Do you have a template?"
 - **Yes (or a qualified base exists for this trade in `templates/index.json`):** base lane (a saved template of page and section layouts; quality first, no time target). Follow the base-lane phase table in `references/base-templates.md` (it replaces phases 3 to 6): research first, fill named slots, validate with `scripts/validate-slots.mjs`, pick a token preset, show the populated Home and service screenshots (Hadi approves), then build and finish. If nothing is qualified, use the standard lane.
 - **No:** ask "Do you have a reference?" Yes, image or link / No, create from scratch (Recommended when none) / Show me options from the best competitors.

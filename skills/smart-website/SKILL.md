@@ -163,6 +163,8 @@ Detailed sub-processes, read when their phase starts. They are plain files (`MOD
 - `references/premium-standards.md`, `references/prompts.md`: Hadi's standards and reusable build, redesign and fix prompts.
 - `scripts/audit-page.mjs`: the measuring harness for phases 7 and 8.
 - `references/impeccable-stages.md`: every Impeccable command, its one stage, who approves. Enforced by `scripts/registry.mjs`.
-- `references/content-checklist.md`, `scripts/check-content.mjs`: what a local-business site must say; `references/claims-vocab.json` lists the claim words the brief check watches.
+- `references/content-checklist.md`, `scripts/check-content.mjs`: what a local-business site must say; `references/claims-vocab.json` lists the general claim words the brief check watches, `references/claims-vocab-health.json` the clinic words (loaded only for a health or regulated trade, named in `SCOPE.md`), and the project adds its own in `docs/claims-vocab.json`.
 - `scripts/check-brief.mjs`, `scripts/cards.mjs`, `scripts/check-links.mjs`, `scripts/check-reply.mjs`, `scripts/probe-gemini.mjs`: the brief check, card records, link check, one-question check, the real Gemini test.
+- `scripts/run-impeccable.mjs`: the one way an Impeccable command is run. It picks the runner (Gemini, else the one recorded fallback), runs `:pass` commands in a throwaway copy of the project, makes the before and after pictures and the patch, marks a no-visible-change proposal "no card needed", and writes `ranBy` itself.
+- `scripts/export-site.mjs`, `scripts/export-lib.mjs`: cut the export record (build digest plus commit) that gate 8 re-checks, gate 9 stores next to Hadi's yes, and the release door verifies (`gate.mjs export-check`).
 - `commands/*.md` (plugin root): the phase commands.

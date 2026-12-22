@@ -14,7 +14,7 @@ Run every `node scripts/...` line from the project root; the scripts sit in the 
 ## The gate it opens
 After the project is scaffolded (and again whenever `package.json` is created), run `node scripts/install-hooks.mjs` so `npm run build` and `git push` stop at the gates; the first run, in `:setup`, had no `package.json` yet. `node scripts/gate.mjs done 6` (run `check 6` first). Needs `impeccable-shape-<layout>`, `impeccable-design-home`, `impeccable-extract-home`, `build`, `lint-tokens` (base lane: `build`, `lint-tokens`).
 
-## Receipts it needs (moved from the SKILL.md table; the gate line above lists the 0.6.0 ids)
+## How the receipts are made
 `R` = `node scripts/run-skill.mjs`. Slash sub-skills use the three-step form (begin, run, finish with `--ran-by`). Scripts use `--exec`.
 
 | Phase | Receipts (id: what makes it) |
@@ -35,6 +35,6 @@ Every question is ONE button card (2 to 4 options, my pick first and marked (Rec
 
 - `layer-blocker` (only when a layer fails its exit checks twice): "The <layer> check still fails: <one line>. What now?" Options: Try the other fix (Recommended) / Cut that element / Stop here.
 
-## The phase text (moved from SKILL.md 0.5.1, ids updated; the 0.6.0 notes below win where they differ)
+## Procedure
 Run `node scripts/gate.mjs check 6` first.
 Use `/impeccable design` with the right mode, `SECTION-MAP.json`, the approved mock, `BREAKDOWN.md` or `DIRECTION-BRIEF.md`, the course rules, and the content files. Project setup, tokens, chrome and Cloudflare config come from `modules/setup-website-project` under the contract at its top. Run `/impeccable shape` once per distinct layout first (receipt `impeccable-shape-<layout>`; a page without a `layout` in `SITEMAP.json` is its own layout), then `/impeccable craft` or `design` as receipt `impeccable-design-home`, then `/impeccable extract` as receipt `impeccable-extract-home` once Home is built. Build **Home** (Home first is the default; the other pages wait for `/smart-website:pages`), in layers, never mixed in one prompt: structure, motion, interaction, polish, performance. Build independent sections in parallel once tokens and chrome are locked. Write copy in ordinary words (taste-copywriting style). Wire the `lib/contact` adapter and its events. Pass the layer exit checks in `references/stack-and-state.md` before the next layer starts. Use only surface and palette tokens (`node scripts/check-cohesion.mjs tokens` must pass), the one grid and the one card component, and run `node scripts/preview-check.mjs --urls <every route> [--allow "<client font exception>"]` before every push. Use the locked section map; content that has no fitting section is resolved with Hadi's mock, not improvised. Never loop: if a layer fails its exit checks twice in a row, stop and show Hadi the one blocker.

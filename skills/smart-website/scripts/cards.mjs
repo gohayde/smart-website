@@ -7,7 +7,7 @@
 //   node cards.mjs check-pass                                                 gate helper: all nine pass commands have a decision and a card
 //   node cards.mjs assumption --text "<fact>" --card <id>                     a fact the client brief does not hold, approved by card
 // Cards live in private/cards/<id>.json. Hadi approves pictures only; a card may show a picture, never a file.
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, appendFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { PASS_ORDER } from './registry.mjs';
 const [cmd, ...rest] = process.argv.slice(2);
@@ -41,13 +41,23 @@ if (cmd === 'record') {
   const c = flag('--cmd'), d = flag('--decision'), card = flag('--card');
   if (!PASS_ORDER.includes(c)) die(`--cmd must be one of ${PASS_ORDER.join(', ')}`);
   if (!['apply', 'skip', 'change'].includes(d)) die('--decision must be apply, skip or change');
+  if (process.argv.includes('--auto')) {
+    // A proposal whose before and after pictures are identical and which touches no content/ file changes nothing a visitor can see or read: no card, one log line.
+    const m = jr(`private/pass/${c}.json`); if (!m) die(`private/pass/${c}.json is missing: run-impeccable.mjs makes it`);
+    if (m.visible !== false) die(`${c} is a visible change (${m.touchesContent ? 'it touches content words' : m.buildOk === false ? 'the patch does not build' : 'the pictures differ'}). Hadi decides it by card, not --auto`);
+    if (d !== 'apply') die('--auto is only for a proposal with no visible change, and it is applied');
+    const f0 = 'private/pass/decisions.json'; const o0 = jr(f0) || {}; o0[c] = { decision: 'apply', auto: true, card: null, at: new Date().toISOString() }; wj(f0, o0);
+    appendFileSync('private/pass/auto-log.md', `- ${new Date().toISOString().slice(0, 10)} ${c}: no visible difference (pictures identical, no content change), applied without a card\n`);
+    console.log(`pass decision: ${c} = apply (auto: no visible difference, logged in private/pass/auto-log.md)`); process.exit(0);
+  }
   const cf = jr(`private/cards/${card}.json`); if (!cf || !cf.answer) die(`no answered card private/cards/${card}.json. Ask the card, record it, then log the decision`);
   const f = 'private/pass/decisions.json'; const o = jr(f) || {}; o[c] = { decision: d, card, at: new Date().toISOString() }; wj(f, o); console.log(`pass decision: ${c} = ${d}`);
 } else if (cmd === 'check-pass') {
   const o = jr('private/pass/decisions.json') || {}; const bad = [];
   for (const c of PASS_ORDER) {
     if (!o[c]) { bad.push(`no decision for ${c} (one card per proposal: apply, skip or change)`); continue; }
-    if (!jr(`private/cards/${o[c].card}.json`)) bad.push(`${c}: card ${o[c].card} is missing`);
+    if (o[c].auto) { const m = jr(`private/pass/${c}.json`); if (!m || m.visible !== false) bad.push(`${c}: logged as auto but private/pass/${c}.json does not say "no visible change"; it needs a card`); }
+    else if (!jr(`private/cards/${o[c].card}.json`)) bad.push(`${c}: card ${o[c].card} is missing`);
     if (!existsSync(`private/pass/${c}.patch`)) bad.push(`${c}: private/pass/${c}.patch is missing`);
   }
   if (bad.length) { console.log('PASS DECISIONS FAIL\n- ' + bad.join('\n- ')); process.exit(1); }

@@ -14,7 +14,7 @@ Run every `node scripts/...` line from the project root; the scripts sit in the 
 ## The gate it opens
 `node scripts/gate.mjs done 2`. Needs `research-competitors`, `brief-form` (the form check) and, in the reference lane, `reference-breakdown`.
 
-## Receipts it needs (moved from the SKILL.md table; the gate line above lists the 0.6.0 ids)
+## How the receipts are made
 `R` = `node scripts/run-skill.mjs`. Slash sub-skills use the three-step form (begin, run, finish with `--ran-by`). Scripts use `--exec`.
 
 | Phase | Receipts (id: what makes it) |
@@ -37,7 +37,7 @@ Every question is ONE button card (2 to 4 options, my pick first and marked (Rec
 - One card per fact the form never answered and the site needs, one at a time: "The form does not give X. Leave it out or ask him?" Options: Leave it out (Recommended) / Ask the client.
 - Business name and city, and the reference: researched first. If the research finds one real answer, it is a card ("Is this the business?" Yes / Different one). If nothing is found, ask ONE short free-text question and stop.
 
-## The phase text (moved from SKILL.md 0.5.1, ids updated; the 0.6.0 notes below win where they differ)
+## Procedure
 1. Ask only: business name and city (or Google profile or website link), and the reference (or "none"). Nothing else yet.
 2. **Research silently, in parallel:** the business (services, hours, real reviews, team and credentials, logo, colours, photos), the industry words and ad rules, and **competitors**: the top 3 sites ranking for "{main service} {city}" plus 2 best-designed sites in the trade (Firecrawl, then open each in Chrome). Write `private/COMPETITORS.md`: pages, shared sections and trust signals, offers and calls to action, fonts and colours, speed, what they do badly, and a short "how we beat them" list. Never copy their text or images.
 3. **The main interview.** Fill the info block from research, then ask only what is still missing, **one question at a time** (business name as branded, industry, phone, full address, primary city, owner first name, Google rating, review count, brand colour hex, services, who the customers are, the main action, anything to say or avoid). A skipped answer is researched. Save everything, as it comes, to **`brief.md`** (the one brief: business, audience, services, proof, offer, main action, brand, constraints, assumptions) and the sanitized facts to `docs/onboarding.json`.
@@ -47,7 +47,8 @@ Every question is ONE button card (2 to 4 options, my pick first and marked (Rec
 **Gate:** `node scripts/gate.mjs done 2` (needs brief.md, onboarding.json, COMPETITORS.md and the breakdown or direction brief).
 
 
-## Brief rules (0.6.0)
+## Brief rules
+- Fill the project's own claim words: write `docs/claims-vocab.json` from the client's own words (keys `services`, `conditions`, `sports`, `places`; every service, product, treatment, sport or place the client names) so `check-brief.mjs` can catch an invented one. Health wording (`references/claims-vocab-health.json`) loads only when `SCOPE.md` has a `Trade:` or `Regulated trade:` line for a health or regulated trade; write that line in `:lane`/`:research` when it applies. `check-content.mjs` rows for insurance, credentials and regulator are asked only for such a trade.
 - **Capture.** `docs/CLIENT-BRIEF.md` holds the client's words verbatim. `brief.md` is the working summary; every fact line carries `[src: L<line>]` or `[src: L<from>-L<to>]` pointing into `CLIENT-BRIEF.md`, or `[ASSUMED]`. ASSUMED facts are listed in `private/brief-form.json` and must appear in HANDOFF.md.
 - **Full-brief check.** The script prints the last line and flags an ending that looks cut off. Every form question needs an answer or `Not answered`.
 - A client who answers in a later message: append it to `CLIENT-BRIEF.md` (never rewrite earlier text) and ask the end-of-form card again.

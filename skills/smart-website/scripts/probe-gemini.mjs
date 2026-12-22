@@ -32,6 +32,18 @@ export function probeGemini(bin, timeoutSec = 180) {
   try { if (wt) spawnSync('git', ['worktree', 'remove', '--force', dir]); rmSync(dir, { recursive: true, force: true }); } catch {}
   return res;
 }
+// How to run one real job on a seat, unattended: the same flags the probes proved. Gemini (agy) takes no prompt on stdin and a long prompt on the
+// command line breaks on Windows, so the prompt goes in a FILE and only a short pointer is passed; Codex reads the whole prompt on stdin.
+export function runnerSpec(seat, bin, promptFile, promptText) {
+  const sh = needsShell(bin);
+  if (seat === 'codex') { const h = (r => (r.stdout || '') + (r.stderr || ''))(spawnSync(bin, ['exec', '--help'], { encoding: 'utf8', shell: sh })); return { bin, args: ['exec', ...(/--full-auto/.test(h) ? ['--full-auto'] : ['--sandbox', 'workspace-write']), ...(/--skip-git-repo-check/.test(h) ? ['--skip-git-repo-check'] : []), '-'], input: promptText, shell: sh }; }
+  const h = (r => (r.stdout || '') + (r.stderr || ''))(spawnSync(bin, ['--help'], { encoding: 'utf8', shell: sh }));
+  const promptFlag = (h.match(/(^|\s)(--prompt|-p|--print|--message|-m)\b/m) || [])[2];
+  const am = h.match(/--(yolo|auto-approve|dangerously-skip-permissions|allow-all|accept-all)\b/); const auto = /--approval-mode/.test(h) ? ['--approval-mode', 'yolo'] : (am ? ['--' + am[1]] : null);
+  if (!promptFlag || !auto) return { error: `${bin} cannot run unattended (needs ${!promptFlag ? 'a -p/--prompt flag' : 'an auto-approve flag'}); re-run phase 0 (check-tools.mjs)` };
+  const pointer = `Read the file ${String(promptFile).replace(/\\/g, '/')} and do exactly what it says. Do not ask me anything.`;
+  return { bin, args: [...auto, promptFlag, needsShell(bin) ? '"' + pointer + '"' : pointer], shell: sh };
+}
 export function findGemini() {
   const WIN = process.platform === 'win32'; if (process.env.SW_GEMINI_BIN) return process.env.SW_GEMINI_BIN;
   for (const b of ['gemini', 'agy']) { const r = spawnSync(b, ['--version'], { encoding: 'utf8', shell: needsShell(b) }); if (r.status === 0) return b; }

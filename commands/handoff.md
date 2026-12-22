@@ -14,7 +14,7 @@ Run every `node scripts/...` line from the project root; the scripts sit in the 
 ## The gate it opens
 `node scripts/gate.mjs done 9 --approved "<export id>" --approved-quote "<his words>"`. Needs `handoff`, `brief-check-handoff`, `brief-coverage`, `content-check-final`, `docs/HANDOFF-MESSAGE.md` (read-aloud message, under 140 words), every ASSUMED fact listed, the `## Held` list empty, no skipped or backfilled step.
 
-## Receipts it needs (moved from the SKILL.md table; the gate line above lists the 0.6.0 ids)
+## How the receipts are made
 `R` = `node scripts/run-skill.mjs`. Slash sub-skills use the three-step form (begin, run, finish with `--ran-by`). Scripts use `--exec`.
 
 | Phase | Receipts (id: what makes it) |
@@ -37,8 +37,8 @@ Every question is ONE button card (2 to 4 options, my pick first and marked (Rec
 - One card per REAL open item, read from `private/brief-form.json` (assumed facts), `private/content-check-final.json` (rows left open) and `content/reviews.json` (reviews without consent). Examples of the pattern, never a fixed list: review consent, the enquiry email, hours that differ between the form and Google. Each is its own card: Ask the client now (Recommended) / Leave it for later / Not needed. Use the business name or "the client", never a person's name or gender. An item that is not open for this client is not asked.
 - `whats-next`: "What next?" Final pre-launch check (Recommended) / Design tweaks / Done.
 
-## The phase text (moved from SKILL.md 0.5.1, ids updated; the 0.6.0 notes below win where they differ)
-Run `node scripts/gate.mjs check 9` first (phase 8 needs `private/EXPORT.json` with every check set to pass).
+## Procedure
+Run `node scripts/gate.mjs check 9` first (phase 8 needs `private/EXPORT.json` cut by `export-site.mjs` with every check set to pass for the current build; `done 9` stores that digest next to Hadi's yes, and `node scripts/gate.mjs export-check` or `export-site.mjs --verify` refuses a release of any other build or commit).
 Show Hadi the final **look** (screens). GATE: his explicit yes for that version, logged with `node scripts/gate.mjs done 9 --approved "<export id>" --approved-quote "<his words>"` (the gate hashes `private/export-shots/`). Then write `docs/HANDOFF-MESSAGE.md` (see below), and under 250 words in `HANDOFF.md`: what was built, what was assumed, and "Needs you" (only what tools cannot do: notification email or WhatsApp number check, real photos, domain, publishing, professional review of regulated content). Add "What this industry needed that this skill did not cover." Promote it to a base only if it passes the qualification checks in `references/base-templates.md` and append recurring fixes to the run log (`modules/audit-run-logs`). Final popup: What's next? Final pre-launch check (Recommended) / Design tweaks / Done.
 
 

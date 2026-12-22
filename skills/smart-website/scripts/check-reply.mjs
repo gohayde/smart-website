@@ -21,6 +21,7 @@ if (isMain && a[0] === '--lint-commands') {
   for (const f of existsSync(dir) ? readdirSync(dir).filter(f => f.endsWith('.md')) : []) {
     const t = readFileSync(join(dir, f), 'utf8'); const sec = (t.match(/## Questions[\s\S]*?(?=\n## |$)/) || [''])[0];
     if (!/## Questions/.test(t)) bad.push(`${f}: no "## Questions" section`);
+    if (/moved from|notes below win|win over the moved|0\.5\.1/i.test(t)) bad.push(`${f}: still has legacy "moved from 0.5.1" wording; one procedure per command`);
     if (!/ONE button card/.test(t)) bad.push(`${f}: missing the card rule ("Every question is ONE button card")`);
     for (const l of sec.split('\n')) if ((l.match(/\?/g) || []).length > 1) bad.push(`${f}: a questions line holds more than one question: ${l.slice(0, 70)}`);
   }

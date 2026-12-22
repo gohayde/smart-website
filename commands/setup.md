@@ -14,7 +14,7 @@ Run every `node scripts/...` line from the project root; the scripts sit in the 
 ## The gate it opens
 `node scripts/gate.mjs done 0`. Needs: `tool-check` receipt, `private/fallback.json` when Gemini is not ok, the Stack and Council seats lines, `Preview project:` line, a `## Go-live flip` section, and the brief rule in AGENTS.md and CLAUDE.md.
 
-## Receipts it needs (moved from the SKILL.md table; the gate line above lists the 0.6.0 ids)
+## How the receipts are made
 `R` = `node scripts/run-skill.mjs`. Slash sub-skills use the three-step form (begin, run, finish with `--ran-by`). Scripts use `--exec`.
 
 | Phase | Receipts (id: what makes it) |
@@ -35,7 +35,7 @@ Every question is ONE button card (2 to 4 options, my pick first and marked (Rec
 - `gemini-fallback` (only when Gemini is blocked or missing): "Gemini cannot run unattended here, so Codex will run the Impeccable pass. OK?" Options: Yes, Codex runs it (Recommended) / No, Claude runs it / Wait, I will fix Gemini first. If Codex is also down the first option is Claude. Asked once; the answer is recorded and never asked again.
 - Nothing else is asked in this command. Tool and stack facts are found, not asked.
 
-## The phase text (moved from SKILL.md 0.5.1, ids updated; the 0.6.0 notes below win where they differ)
+## Procedure
 First: `node scripts/state.mjs init` (pins the skill version and path), `node scripts/install-hooks.mjs` (the doors), and `node scripts/selftest.mjs` once after installing or updating the skill (it tries to cheat every gate and must pass). On Windows the tool check also finds `agy.exe` off PATH and `.cmd` tools such as `codex`.
 **Declare the stack once:** `AGENTS.md` gets a `Stack:` line (`astro-static` is the default for new sites; an existing repo keeps the stack it really has, and the line must match `package.json`, which the gate checks). Name the build output folder too (`dist/` for Astro). **Council fit check:** test each seat (Codex, Gemini) on this PC and write `Council seats: codex ok, gemini missing` (the truth) in `WORKFLOW.md`; never promise a hand-off to a missing seat. Both lines are checked by `gate.mjs`.
 Run the tool table in `references/stack-and-state.md`: Node, Chrome, Playwright, Impeccable, Taste, Hallmark linter, Lighthouse, ffmpeg, council seat, `gh`. Smoke-test each, record the working command, install what is safe (`npx skills add nutlope/hallmark -g`, `npm i -D playwright`). A missing required tool (Node, Chrome, Impeccable) stops the run with one clear message. A missing optional tool selects its fallback and is written in `WORKFLOW.md`. Ask Hadi to choose "Always allow" on permission prompts so the build runs without interruptions.

@@ -71,7 +71,7 @@ if (has('--coverage')) {
   for (const c of site) {
     if (c.kind === 'outcome') { if (!bc.assumptions.includes(norm(c.text))) problems.push(`${c.file}: outcome promise "${c.text}". Regulated trades never promise results (references/regulated-trades.md)`); continue; }
     if (c.kind === 'superlative') { if (!bc.text.includes(norm(c.text)) && !bc.assumptions.includes(norm(c.text))) problems.push(`${c.file}: unearned superlative "${c.text}" (the client never said it)`); continue; }
-    if (c.kind === 'open-day') { if (bc.claims.some(b => (b.kind === 'open-day' && b.key === c.key) || (b.kind === 'hours' && b.key.days.includes(c.key))) || bc.assumptions.includes(norm(c.text))) continue; problems.push(`${c.file}: "${c.text}" (the brief does not say the clinic is open on ${c.key})`); continue; }
+    if (c.kind === 'open-day') { if (bc.claims.some(b => (b.kind === 'open-day' && b.key === c.key) || (b.kind === 'hours' && b.key.days.includes(c.key))) || bc.assumptions.includes(norm(c.text))) continue; problems.push(`${c.file}: "${c.text}" (the brief does not say the business is open on ${c.key})`); continue; }
     if (c.kind === 'closed-day') { if (bc.claims.some(b => (b.kind === 'closed-day' && b.key === c.key))) continue; if (bc.claims.some(b => b.kind === 'hours' && b.key.days.includes(c.key))) { problems.push(`${c.file}: "${c.text}" but the brief gives opening hours for ${c.key}`); continue; } problems.push(`${c.file}: "${c.text}" (the brief never says ${c.key} is closed)`); continue; }
     if (bc.claims.some(b => same(c, b)) || bc.assumptions.includes(norm(c.text))) continue;
     problems.push(`${c.file}: ${c.kind} "${(Array.isArray(c.key) ? c.text : c.text).slice(0, 80)}" is not in CLIENT-BRIEF.md and is not an approved assumption`);

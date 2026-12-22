@@ -14,7 +14,7 @@ Run every `node scripts/...` line from the project root; the scripts sit in the 
 ## The gate it opens
 `node scripts/gate.mjs done 3 --approved "<style sheet version>" --approved-quote "<his words>"` (the base lane has no phase 3 approval). Needs `impeccable-init-style`, `impeccable-shape-site`, `style-sheet-image`, `impeccable-document-style`.
 
-## Receipts it needs (moved from the SKILL.md table; the gate line above lists the 0.6.0 ids)
+## How the receipts are made
 `R` = `node scripts/run-skill.mjs`. Slash sub-skills use the three-step form (begin, run, finish with `--ran-by`). Scripts use `--exec`.
 
 | Phase | Receipts (id: what makes it) |
@@ -39,7 +39,7 @@ Every question is ONE button card (2 to 4 options, my pick first and marked (Rec
 - One card per real gap (phone, address, hours, prices, photos, booking target), only if no file answers it.
 - `style-sheet-approval`: the style sheet picture. Options: Approve this version (Recommended) / Change something / Show me another direction.
 
-## The phase text (moved from SKILL.md 0.5.1, ids updated; the 0.6.0 notes below win where they differ)
+## Procedure
 Run `node scripts/gate.mjs check 3` first.
 1. `/impeccable init` on `brief.md` writes `PRODUCT.md` (receipt `impeccable-init-style`). Then `/impeccable shape` (receipt `impeccable-shape-site`). Pick the mode by what the visitor came to do: Persuade (leads and sales, usual for clinics and services), Experience, Operate, Read.
 2. **Look and backend popups.** (A) From-scratch lane: three real hero options A, B, C as static HTML rendered to screenshots at 1440 and 390; reference lane: only light, dark or mixed, and accent. Hadi picks by looking. (B) Backend and the one main action: WhatsApp with the form answers prefilled in the chat (default, no server), GHL, or Digital Home (contracts in `references/stack-and-state.md`). (C) Feature ideas: 2 to 4 interactive ideas that fit the trade plus every row of `references/principles-library.md`, one card at a time, each with its own recommended option, each with a recommendation; save answers to `brief.md`. (D) Only real gaps (phone, address, hours, prices, photos, booking target).
