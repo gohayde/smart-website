@@ -377,5 +377,271 @@ r = run('state.mjs', 'show'); t('/smart-website with no argument: state show nam
   const sNo = evalRS(binNoAuto); t('runnerSpec refuses a binary with no auto-approve flag', !!sNo.error && /auto-approve/.test(sNo.error), JSON.stringify(sNo));
 }
 
+// ================= 0.6.1 Look (archetypes, distance check, flexible surfaces, loud looks) =================
+// 26. looks.json + cards.mjs look + phase 3 gate receipt count
+{
+  const looksFile = join(S, '..', 'references', 'looks.json');
+  const looks = JSON.parse(readFileSync(looksFile, 'utf8'));
+  const requiredIds = ['clinical-calm', 'editorial-warm', 'industrial-bold', 'electric-loud', 'rustic-craft', 'modern-minimal', 'bright-playful', 'luxury-dark'];
+  const BANNED = new Set(['inter', 'geist', 'poppins', 'space grotesk', 'plus jakarta sans', 'manrope', 'dm sans', 'outfit', 'sora', 'instrument serif']);
+  const archIds = new Set((looks.archetypes || []).map(a => a.id));
+  const hasAll8 = requiredIds.every(id => archIds.has(id)) && (looks.archetypes || []).length >= 8;
+  const anyBanned = (looks.archetypes || []).some(a => (a.exampleFontPairs || []).some(p => BANNED.has((p.display || '').toLowerCase()) || BANNED.has((p.body || '').toLowerCase())));
+  t('looks.json has at least 8 archetypes (all required ids) and zero banned fonts', hasAll8 && !anyBanned, `count=${(looks.archetypes || []).length}, anyBanned=${anyBanned}`);
+
+  const ld = join(dir, 'lookproj'); mkdirSync(ld, { recursive: true });
+  const runL = (script, ...a) => spawnSync('node', [join(S, script), ...a], { cwd: ld, encoding: 'utf8' });
+  let x = runL('cards.mjs', 'look', '--archetype', 'electric-loud', '--card', 'look');
+  t('cards.mjs look without an answered card is refused', x.status !== 0 && /no answered card/.test(out(x)), out(x));
+  runL('cards.mjs', 'record', '--id', 'look', '--question', 'Which visual look fits this electrical trade best?', '--options', 'Electric Loud (Recommended) :: saturated purple+orange, Saira condensed caps, mascot | Industrial Bold :: dark steel, Barlow Condensed | Modern Minimal :: sharp white+ink, grotesque', '--answer', 'Electric Loud');
+  x = runL('cards.mjs', 'look', '--archetype', 'made-up-look', '--card', 'look');
+  t('cards.mjs look with an unknown archetype is refused', x.status !== 0 && /unknown archetype/.test(out(x)), out(x));
+  x = runL('cards.mjs', 'look', '--archetype', 'electric-loud', '--card', 'look', '--accent-hue', '#14B8A6', '--radius', 'large', '--hero-shape', 'full-bleed-illustration');
+  const lk = existsSync(join(ld, 'private/LOOK.json')) ? JSON.parse(readFileSync(join(ld, 'private/LOOK.json'), 'utf8')) : null;
+  t('cards.mjs look records private/LOOK.json with id, tone, displayFontClass, accentHue, radius and heroShape', x.status === 0 && lk && lk.id === 'electric-loud' && lk.tone === 'loud' && lk.displayFontClass === 'condensed-caps' && lk.radius === 'large' && lk.heroShape === 'full-bleed-illustration' && lk.accentHue === 173, out(x) + JSON.stringify(lk));
+  writeFileSync(join(ld, 'private/lane.txt'), 'scratch\n');
+  x = runL('gate.mjs', 'status');
+  t('phase 3 non-base lane now requires 5 receipts (including look-distinct)', /3\. Init, look, style sheet, DESIGN.md\s+receipts 0\/5/.test(out(x)), out(x));
+}
+
+// 27. check-distinct.mjs: clinical-calm first project PASS, roofing v1 FAIL, cheats FAIL, sameFamily card+quote PASS, electric-loud PASS
+{
+  const dd = join(dir, 'distproj'); mkdirSync(dd, { recursive: true });
+  const runD = (script, ...a) => spawnSync('node', [join(S, script), ...a], { cwd: dd, encoding: 'utf8' });
+  const wd2 = (f, t0) => { mkdirSync(dirname(join(dd, f)), { recursive: true }); writeFileSync(join(dd, f), t0); };
+  const rambrijReal = 'C:/Hadi/Clients/Dr Ranen Rambrij/dr-ranen-rambrij/DESIGN.md';
+  const rambrijCopy = existsSync(rambrijReal)
+    ? readFileSync(rambrijReal, 'utf8')
+    : '---\nname: Dr. Ranen Rambrij\ncolors:\n  page: "#EEF3F2"\n  paper: "#FFFFFF"\n  ink: "#0F2A30"\n  deep: "#0F3A41"\n  light-teal: "#7FD1C7"\n  tint: "#DCEDEA"\n  muted: "#4B6166"\n  book-now: "#C8432A"\ntypography:\n  display:\n    fontFamily: "Instrument Serif, Georgia, serif"\n  body:\n    fontFamily: "DM Sans, system-ui, sans-serif"\nrounded:\n  surface: "0"\n  control: "0"\nspacing:\n  container: "1240px"\n---\n# Design System: Dr. Ranen Rambrij\nFonts are a written client exception (Instrument Serif and DM Sans) in CONTEXT.md.\n## Components\nCards.\n';
+  wd2('empty-reg.json', JSON.stringify({ version: 1, builds: [] }));
+  wd2('DESIGN.md', rambrijCopy);
+  runD('cards.mjs', 'record', '--id', 'look', '--question', 'Which visual look fits this clinic best?', '--options', 'Clinical Calm (Recommended) :: pale teal, serif, calm | Editorial Warm :: warm cream, serif | Modern Minimal :: crisp white, grotesque', '--answer', 'Clinical Calm');
+  runD('cards.mjs', 'look', '--archetype', 'clinical-calm', '--card', 'look', '--accent-hue', '#C8432A', '--radius', '0', '--hero-shape', 'split', '--neutral-temp', 'cool');
+  let x = runD('check-distinct.mjs', '--registry', 'empty-reg.json', '--project', 'dr-ranen-rambrij');
+  t('clinical-calm seed look PASSES distance check as FIRST project with an empty registry copy', x.status === 0 && /look-distinct ok/.test(out(x)) && /Registry line for 0\.6\.2/.test(out(x)) && existsSync(join(dd, 'docs/previous-looks.json')), out(x));
+
+  // Roofing v1 look: Fraunces + Source Sans 3, slate #192024 + terracotta #B54A28, radius 4px, split hero, editorial-warm
+  const roofDesign = [
+    '---',
+    'name: Northside Roofing',
+    'default-surface: paper',
+    'tokens:',
+    '  --s-slate: "#192024"',
+    '  --s-slate-text: "#F7F8FA"',
+    '  --s-slate-muted: "#9BA7B0"',
+    '  --s-slate-border: "#2E383F"',
+    '  --s-slate-accent: "#B54A28"',
+    '  --s-paper: "#FAF8F5"',
+    '  --s-paper-text: "#192024"',
+    '  --s-paper-muted: "#5A656E"',
+    '  --s-paper-border: "#DDD7CE"',
+    '  --s-paper-accent: "#B54A28"',
+    '  --s-sand: "#EFEAE2"',
+    '  --s-sand-text: "#192024"',
+    '  --s-sand-muted: "#5A656E"',
+    '  --s-sand-border: "#D8D0C4"',
+    '  --s-sand-accent: "#B54A28"',
+    '  --font-display: "Fraunces, Georgia, serif"',
+    '  --font-body: "Source Sans 3, system-ui, sans-serif"',
+    '  --radius-surface: "4px"',
+    '  --radius-control: "4px"',
+    '  --container: "1240px"',
+    '  --space-1: "8px"',
+    '  --space-4: "96px"',
+    '---',
+    '# Design System: Northside Roofing',
+    'One card component spec.',
+  ].join('\n');
+  wd2('DESIGN.md', roofDesign);
+  runD('cards.mjs', 'record', '--id', 'look-roof', '--question', 'Which look?', '--options', 'Editorial Warm (Recommended) :: warm serif | Industrial Bold :: condensed dark', '--answer', 'Editorial Warm');
+  runD('cards.mjs', 'look', '--archetype', 'editorial-warm', '--card', 'look-roof', '--accent-hue', '#B54A28', '--radius', '4px', '--hero-shape', 'split', '--neutral-temp', 'warm');
+  x = runD('check-distinct.mjs', '--project', 'northside-roofing-v1');
+  t('roofing v1 look FAILS distance check against builds-registry.json', x.status === 1 && /LOOK-DISTINCT FAIL/.test(out(x)) && /too close/.test(out(x)), out(x));
+  // Even against ONLY dr-ranen-rambrij in the registry (without northside-roofing-v1), roofing v1 still fails (only 2/5 axes differ)
+  const fullReg = JSON.parse(readFileSync(join(S, '..', 'references', 'builds-registry.json'), 'utf8'));
+  wd2('only-rambrij.json', JSON.stringify({ version: 1, builds: fullReg.builds.filter(b => b.project === 'dr-ranen-rambrij') }));
+  x = runD('check-distinct.mjs', '--registry', 'only-rambrij.json', '--project', 'northside-roofing-test');
+  t('roofing v1 look ALSO FAILS against dr-ranen-rambrij alone (only 2/5 axes differ)', x.status === 1 && /only 2\/5 axes differ/.test(out(x)), out(x));
+
+  // Cheat 1: hand-edit sameFamily: true into private/LOOK.json without a card + quote
+  const badLk = JSON.parse(readFileSync(join(dd, 'private/LOOK.json'), 'utf8'));
+  badLk.sameFamily = true; wd2('private/LOOK.json', JSON.stringify(badLk, null, 2));
+  x = runD('check-distinct.mjs', '--project', 'northside-roofing-v1');
+  t('hand-edited sameFamily:true without Hadi card + quote is REFUSED', x.status === 1 && /sameFamily waiver.*invalid/.test(out(x)), out(x));
+
+  // Cheat 2: lie in LOOK.json (claim condensed-caps + purple hue) while DESIGN.md still has Fraunces + terracotta
+  wd2('private/LOOK.json', JSON.stringify({ id: 'electric-loud', tone: 'loud', displayFontClass: 'condensed-caps', accentHue: 270, neutralTemperature: 'saturated', radius: 'large', heroShape: 'full-bleed-illustration', card: 'look-roof' }));
+  x = runD('check-distinct.mjs', '--project', 'northside-roofing-cheat');
+  t('lying in LOOK.json against DESIGN.md tokens (font/hue/radius mismatch) is REFUSED', x.status === 1 && /display font mismatch/.test(out(x)) && /accent hue mismatch/.test(out(x)) && /radius mismatch/.test(out(x)), out(x));
+
+  // Honest sameFamily waiver with card + quote -> PASSES
+  runD('cards.mjs', 'look', '--archetype', 'editorial-warm', '--card', 'look-roof', '--accent-hue', '#B54A28', '--radius', '4px', '--hero-shape', 'split', '--neutral-temp', 'warm');
+  runD('cards.mjs', 'record', '--id', 'sf-card', '--question', 'Keep sibling look for the second branch?', '--options', 'Keep as sibling site (Recommended) :: matches parent brand | Switch direction :: new palette', '--answer', 'Keep as sibling site', '--quote', 'Yes, client owns both branches and wants a sibling site');
+  x = runD('cards.mjs', 'same-family', '--card', 'sf-card', '--reason', 'Client owns both branches and requested a sibling site');
+  t('cards.mjs same-family records Hadi waiver on private/LOOK.json', x.status === 0, out(x));
+  x = runD('check-distinct.mjs', '--project', 'northside-sibling');
+  t('distance check PASSES with valid sameFamily card + quote', x.status === 0 && /sameFamily waiver accepted/.test(out(x)), out(x));
+
+  // Electric-loud (voltvikings-style) passes cleanly against real builds-registry.json and leaves skill registry untouched
+  const regBefore = readFileSync(join(S, '..', 'references', 'builds-registry.json'), 'utf8');
+  const voltDesign = [
+    '---',
+    'name: Spark & Hammer Electrical',
+    'default-surface: paper',
+    'tokens:',
+    '  --s-purple: "#2B1454"',
+    '  --s-purple-text: "#FFFFFF"',
+    '  --s-purple-muted: "#D4C6F0"',
+    '  --s-purple-border: "#4C2B87"',
+    '  --s-purple-accent: "#F97316"',
+    '  --s-orange: "#F97316"',
+    '  --s-orange-text: "#1A102B"',
+    '  --s-orange-muted: "#3B245E"',
+    '  --s-orange-border: "#C2550A"',
+    '  --s-orange-accent: "#2B1454"',
+    '  --s-teal: "#14B8A6"',
+    '  --s-teal-text: "#0B1D1B"',
+    '  --s-teal-muted: "#1E4540"',
+    '  --s-teal-border: "#0D8A7C"',
+    '  --s-teal-accent: "#2B1454"',
+    '  --s-paper: "#FAF8FF"',
+    '  --s-paper-text: "#1A102B"',
+    '  --s-paper-muted: "#56496E"',
+    '  --s-paper-border: "#DDD4F0"',
+    '  --s-paper-accent: "#14B8A6"',
+    '  --font-display: "Saira, sans-serif"',
+    '  --font-body: "Barlow, sans-serif"',
+    '  --radius-surface: "16px"',
+    '  --radius-control: "12px"',
+    '  --container: "1240px"',
+    '  --space-1: "8px"',
+    '  --space-4: "96px"',
+    '---',
+    '# Design System: Spark & Hammer Electrical',
+    'One card component with illustrated icon badge.',
+  ].join('\n');
+  wd2('DESIGN.md', voltDesign);
+  runD('cards.mjs', 'record', '--id', 'look-volt', '--question', 'Which look fits this electrical brand best?', '--options', 'Electric Loud (Recommended) :: purple+orange+teal, Saira caps, mascot | Industrial Bold :: charcoal steel | Modern Minimal :: clean white', '--answer', 'Electric Loud');
+  runD('cards.mjs', 'look', '--archetype', 'electric-loud', '--card', 'look-volt', '--accent-hue', '#14B8A6', '--radius', '16px', '--hero-shape', 'full-bleed-illustration', '--neutral-temp', 'saturated');
+  x = runD('run-skill.mjs', 'smart-website', 'look-distinct', '--id', 'look-distinct', '--exec', 'echo ok', '--writes', 'docs/previous-looks.json');
+  t('faking look-distinct receipt with echo is refused by registry', x.status !== 0, out(x));
+  x = runD('run-skill.mjs', 'smart-website', 'look-distinct', '--id', 'look-distinct', '--exec', 'node ' + JSON.stringify(join(S, 'check-distinct.mjs')) + ' --project spark-hammer', '--reads', 'DESIGN.md,private/LOOK.json', '--writes', 'docs/previous-looks.json');
+  const regAfter = readFileSync(join(S, '..', 'references', 'builds-registry.json'), 'utf8');
+  t('electric-loud look PASSES via real look-distinct receipt, appends to docs/previous-looks.json, leaves skill registry untouched', x.status === 0 && regAfter === regBefore && /spark-hammer/.test(readFileSync(join(dd, 'docs/previous-looks.json'), 'utf8')), out(x));
+  // A different project reusing that same electric-loud look fails against docs/previous-looks.json
+  x = runD('check-distinct.mjs', '--project', 'copycat-electric');
+  t('another project reusing the saved look in docs/previous-looks.json FAILS', x.status === 1 && /spark-hammer/.test(out(x)), out(x));
+}
+
+// 28. Flexible surfaces (--s-ink, --s-sun, --s-paper), 2-surface fail, undefined surface fail, legacy 5 & Dr Ranen Rambrij DESIGN.md pass
+{
+  const sd = join(dir, 'surfproj'); mkdirSync(join(sd, 'src/styles'), { recursive: true }); mkdirSync(join(sd, 'content'), { recursive: true });
+  const runS = (script, ...a) => spawnSync('node', [join(S, script), ...a], { cwd: sd, encoding: 'utf8' });
+  const ws = (f, t0) => { mkdirSync(dirname(join(sd, f)), { recursive: true }); writeFileSync(join(sd, f), t0); };
+  ws('content/site.json', '{}');
+  const threeSurfDesign = [
+    '---',
+    'name: Sun & Ink Trades',
+    'default-surface: paper',
+    'tokens:',
+    '  --s-ink: "#14181F"',
+    '  --s-ink-text: "#F7F8FA"',
+    '  --s-ink-muted: "#A9B4C2"',
+    '  --s-ink-border: "#2A3240"',
+    '  --s-ink-accent: "#FFB703"',
+    '  --s-sun: "#FFB703"',
+    '  --s-sun-text: "#14181F"',
+    '  --s-sun-muted: "#3D2F00"',
+    '  --s-sun-border: "#D99B00"',
+    '  --s-sun-accent: "#14181F"',
+    '  --s-paper: "#FAF7F0"',
+    '  --s-paper-text: "#14181F"',
+    '  --s-paper-muted: "#545E6B"',
+    '  --s-paper-border: "#E2DACB"',
+    '  --s-paper-accent: "#14181F"',
+    '  --font-display: "Saira, sans-serif"',
+    '  --font-body: "Barlow, sans-serif"',
+    '  --radius-surface: "8px"',
+    '  --radius-control: "8px"',
+    '  --container: "1240px"',
+    '  --space-1: "8px"',
+    '  --space-4: "96px"',
+    '---',
+    '# Design System',
+    'One card component.',
+  ].join('\n');
+  const threeSurfCss = [
+    ':root {',
+    '  --s-ink: #14181f; --s-ink-text: #f7f8fa; --s-ink-muted: #a9b4c2; --s-ink-border: #2a3240; --s-ink-accent: #ffb703;',
+    '  --s-sun: #ffb703; --s-sun-text: #14181f; --s-sun-muted: #3d2f00; --s-sun-border: #d99b00; --s-sun-accent: #14181f;',
+    '  --s-paper: #faf7f0; --s-paper-text: #14181f; --s-paper-muted: #545e6b; --s-paper-border: #e2dacb; --s-paper-accent: #14181f;',
+    '  --font-display: Saira, sans-serif; --font-body: Barlow, sans-serif;',
+    '  --radius-surface: 8px; --radius-control: 8px; --container: 1240px; --space-1: 8px; --space-4: 96px;',
+    '}',
+    'body { background: var(--s-paper); color: var(--s-paper-text); font-family: var(--font-body); }',
+  ].join('\n');
+  ws('DESIGN.md', threeSurfDesign);
+  ws('src/styles/tokens.css', threeSurfCss);
+  ws('SECTION-MAP.json', JSON.stringify({ routes: { home: [{ section_id: 'hero', surface: 'ink', elements: ['h1', 'p', 'cta'] }, { section_id: 'services', surface: 'paper', elements: ['h2', 'cards'] }, { section_id: 'offer', surface: 'sun', elements: ['h2', 'cta'] }, { section_id: 'footer', surface: 'ink', elements: ['nav', 'cta'] }] } }));
+  ws('RHYTHM.md', 'Rhythm edges: open ink, close ink\n| page | section_id | surface | note |\n| --- | --- | --- | --- |\n| home | hero | ink | dark opener |\n| home | services | paper | default |\n| home | offer | sun | highlight |\n| home | footer | ink | dark close |\n');
+  let x = runS('check-cohesion.mjs', 'all');
+  t('custom surfaces (--s-ink, --s-sun, --s-paper) PASS check-cohesion all', x.status === 0, out(x));
+  x = runS('lint-tokens.mjs');
+  t('custom surfaces + Saira/Barlow PASS lint-tokens (ignores default-surface metadata key)', x.status === 0, out(x));
+  x = runS('state.mjs', 'show');
+  t('state.mjs show reports the custom surfaces and default surface', /Surfaces: ink, sun, paper \(default: paper\)/.test(out(x)), out(x));
+
+  // Real Chromium check-rhythm with custom surfaces --s-ink, --s-sun, --s-paper
+  const pw3 = spawnSync('node', ['-e', "require('playwright')"], { cwd: sd, encoding: 'utf8' });
+  if (pw3.status === 0) {
+    ws('custom-rhythm.html', `<html><head><style>${threeSurfCss} section,footer{padding:40px}#hero,#footer{background:var(--s-ink);color:var(--s-ink-text)}#services{background:var(--s-paper);color:var(--s-paper-text)}#offer{background:var(--s-sun);color:var(--s-sun-text)}</style></head><body><main><section id=hero><h1>Hero</h1></section><section id=services><h2>Services</h2></section><section id=offer><h2>Offer</h2></section></main><footer id=footer><p>Footer</p></footer></body></html>`);
+    x = runS('check-rhythm.mjs', '--url', 'file://' + join(sd, 'custom-rhythm.html'), '--page', 'home');
+    t('check-rhythm.mjs PASSES rendered page with custom surfaces (--s-ink, --s-sun, --s-paper)', x.status === 0, out(x));
+  }
+
+  // Undefined surface in SECTION-MAP.json FAILS
+  ws('SECTION-MAP.json', JSON.stringify({ routes: { home: [{ section_id: 'hero', surface: 'ocean', elements: ['h1'] }, { section_id: 'services', surface: 'paper', elements: ['h2'] }] } }));
+  x = runS('check-cohesion.mjs', 'rhythm');
+  t('undefined surface ("ocean") in SECTION-MAP.json FAILS check-cohesion rhythm', x.status === 1 && /ocean/.test(out(x)) && /not defined/.test(out(x)), out(x));
+
+  // Two surfaces only FAILS
+  ws('DESIGN.md', '---\ndefault-surface: paper\ntokens:\n  --s-ink: "#14181F"\n  --s-ink-text: "#FFFFFF"\n  --s-ink-muted: "#AAAAAA"\n  --s-ink-border: "#333333"\n  --s-ink-accent: "#FFB703"\n  --s-paper: "#FAF7F0"\n  --s-paper-text: "#14181F"\n  --s-paper-muted: "#555555"\n  --s-paper-border: "#DDDDDD"\n  --s-paper-accent: "#14181F"\n---\n');
+  x = runS('check-cohesion.mjs', 'tokens');
+  t('DESIGN.md with only TWO surfaces FAILS check-cohesion tokens', x.status === 1 && /at least 3/.test(out(x)), out(x));
+
+  // 3 surfaces missing a sub-token (-muted) or missing default-surface FAILS
+  ws('DESIGN.md', threeSurfDesign.replace('  --s-sun-muted: "#3D2F00"\n', '').replace('default-surface: paper\n', ''));
+  x = runS('check-cohesion.mjs', 'tokens');
+  t('DESIGN.md missing --s-sun-muted and default-surface FAILS', x.status === 1 && /--s-sun-muted/.test(out(x)) && /default-surface/.test(out(x)), out(x));
+
+  // Legacy five surfaces still accepted
+  ws('DESIGN.md', '---\ntokens:\n  --s-dark: "#0F3A41"\n  --s-light: "#EEF3F2"\n  --s-tint: "#DCEDEA"\n  --s-band: "#7FD1C7"\n  --s-image: "#0A2A30"\n---\n# Legacy Five\n');
+  ws('SECTION-MAP.json', JSON.stringify({ routes: { home: [{ section_id: 'hero', elements: ['h1'] }, { section_id: 'services', elements: ['h2'] }, { section_id: 'band1', elements: ['p'] }, { section_id: 'footer', elements: ['p'] }] } }));
+  ws('RHYTHM.md', '| page | section_id | surface | note |\n| --- | --- | --- | --- |\n| home | hero | dark | open |\n| home | services | light | body |\n| home | band1 | band | divider |\n| home | footer | dark | close |\n');
+  x = runS('check-cohesion.mjs', 'all');
+  t('legacy five surfaces (--s-dark/light/tint/band/image) still PASS check-cohesion all', x.status === 0, out(x));
+
+  // Dr Ranen Rambrij's real DESIGN.md (read-only copy into temp folder, original never touched)
+  const rambrijReal2 = 'C:/Hadi/Clients/Dr Ranen Rambrij/dr-ranen-rambrij/DESIGN.md';
+  if (existsSync(rambrijReal2)) {
+    ws('DESIGN.md', readFileSync(rambrijReal2, 'utf8'));
+    ws('src/styles/tokens.css', ':root { --font-display: "Instrument Serif", Georgia, serif; --font-body: "DM Sans", system-ui, sans-serif; --page: #EEF3F2; }\nbody { font-family: var(--font-body); }\n');
+    ws('SECTION-MAP.json', JSON.stringify({ routes: { home: [{ section_id: 'hero', surface: 'deep', elements: ['h1'] }, { section_id: 'services', surface: 'page', elements: ['h2'] }, { section_id: 'marquee', surface: 'light-teal', elements: ['p'] }, { section_id: 'footer', surface: 'footer', elements: ['p'] }] } }));
+    ws('RHYTHM.md', '| page | section_id | surface | note |\n| --- | --- | --- | --- |\n| home | hero | deep | dark teal |\n| home | services | page | pale teal |\n| home | marquee | light-teal | band |\n| home | footer | footer | deep footer |\n');
+    x = runS('check-cohesion.mjs', 'all');
+    t('Dr Ranen Rambrij DESIGN.md (read-only copy) PASSES check-cohesion with its own token names', x.status === 0, out(x));
+    x = runS('lint-tokens.mjs');
+    t('Dr Ranen Rambrij DESIGN.md PASSES lint-tokens (legacy colors: schema + written Instrument Serif/DM Sans exception)', x.status === 0, out(x));
+    x = runS('state.mjs', 'show');
+    t('state.mjs agrees with lint-tokens on Dr Ranen Rambrij font exception', /Font exception:.*instrument serif/i.test(out(x)) && /dm sans/i.test(out(x)), out(x));
+  }
+
+  // 29. Banned font without exception fails lint-tokens
+  ws('DESIGN.md', threeSurfDesign);
+  ws('src/styles/tokens.css', threeSurfCss.replace('Saira, sans-serif', 'Inter, sans-serif'));
+  x = runS('lint-tokens.mjs');
+  t('banned font (Inter) without a written exception FAILS lint-tokens', x.status === 1 && /banned font "inter"/i.test(out(x)), out(x));
+}
+
 rmSync(dir, { recursive: true, force: true });
 console.log(fails ? `\n${fails} expectation(s) failed` : '\nall selftests passed'); process.exit(fails ? 1 : 0);

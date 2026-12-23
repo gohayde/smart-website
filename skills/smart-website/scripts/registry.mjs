@@ -60,6 +60,7 @@ export const REGISTRY = [
   [/^checker$/, { skill: /^(smart-website|hallmark|taste)$/ }],
   [/^critique-\d+$/, { skill: 'impeccable', mode: 'handoff', extra: ranByProblem }],
   [/^rhythm$/, script('check-cohesion.mjs')],
+  [/^look-distinct$/, script('check-distinct.mjs')],
   [/^slots-validated$/, script('validate-slots.mjs')],
   [/^mock-images$|^assets$/, { skill: /^(smart-website|council)$/, mode: 'handoff' }],
   [/^impeccable-/, { skill: 'impeccable', mode: 'handoff', extra: impeccableProblem }],

@@ -1,13 +1,17 @@
 #!/usr/bin/env node
 // Token and wording lint. Run in phases 6, 7 and 8 (receipt id lint-tokens). Exit 1 on any failure.
-//   node lint-tokens.mjs [--src src] [--content content] [--design DESIGN.md]
-// Fails on: raw hex outside :root (and outside the token file); more than two font families; border-radius other than the declared
-// pair (var(--radius-surface), var(--radius-control)), 0, 50% or full-round values; inline colour in markup; spacing values off the scale
-// (use var(--space-*) or 0/auto/%); DESIGN.md frontmatter tokens that differ from the CSS :root; banned UI words in content and markup.
+//   node lint-tokens.mjs [--src src] [--content content] [--design DESIGN.md] [--allow "Font A,Font B"]
+// Fails on: raw hex outside :root (and outside the token file); more than two font families; banned fonts without a written
+// exception (in --allow, DESIGN.md, CONTEXT.md or private/LOOK.json); border-radius other than the declared pair
+// (var(--radius-surface), var(--radius-control)), 0, 50% or full-round values; inline colour in markup; spacing values off
+// the scale (use var(--space-*) or 0/auto/%); DESIGN.md frontmatter tokens that differ from CSS :root; banned UI words.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, extname } from 'node:path';
+import { parseDesignSurfaces, BANNED_FONTS, readFontExceptions } from './surface-lib.mjs';
+
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i > -1 ? process.argv[i + 1] : d; };
 const src = arg('--src', 'src'), contentDir = arg('--content', 'content'), design = arg('--design', 'DESIGN.md');
+const allowCli = arg('--allow', '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
 const problems = [];
 const walk = (d, o = []) => { if (!existsSync(d)) return o; for (const f of readdirSync(d)) { if (f === 'node_modules' || f.startsWith('.')) continue; const p = join(d, f); statSync(p).isDirectory() ? walk(p, o) : o.push(p); } return o; };
 const files = walk(src).filter(f => ['.css', '.scss', '.astro', '.tsx', '.jsx', '.vue', '.svelte', '.html'].includes(extname(f)));
@@ -31,13 +35,37 @@ for (const f of files) {
 }
 { const rf = new Set(Object.entries(rootVars).filter(([k, v]) => /^--(font|ff|family)/.test(k) && !/(size|weight|line|tracking|leading)/.test(k) && !/^var\(/.test(v) && !/^(ui-)?(monospace|mono|serif|sans-serif|system-ui)/.test(v.trim())).map(([, v]) => v.split(',')[0].replace(/["']/g, '').trim())); rf.forEach(x => fams.add(x)); }
 if (fams.size > 2) problems.push(`more than two font families declared: ${[...fams].join(', ')}`);
-// DESIGN.md frontmatter vs CSS :root
+// Banned fonts check (respects --allow and written exceptions in DESIGN.md / CONTEXT.md / private/LOOK.json)
+{
+  const allowedFonts = new Set([...allowCli, ...readFontExceptions({ design })]);
+  for (const fam of fams) {
+    const clean = fam.replace(/\s+variable$/i, '').trim().toLowerCase();
+    if (BANNED_FONTS.includes(clean) && !allowedFonts.has(clean)) {
+      problems.push(`banned font "${fam}" declared without a written client exception in CONTEXT.md/DESIGN.md (or --allow "${fam}")`);
+    }
+  }
+}
+// DESIGN.md frontmatter vs CSS :root (skips metadata key default-surface; supports legacy Rambrij colors: frontmatter)
 if (existsSync(design)) {
+  const ds = parseDesignSurfaces(design);
   const fm = (readFileSync(design, 'utf8').replace(/\r\n/g, '\n').match(/^---\n([\s\S]*?)\n---/) || [])[1] || '';
   const tb = (fm.match(/tokens:\s*\n((?:[ \t]+.*\n?)+)/) || [])[1] || '';
-  const decl = {}; for (const l of tb.split('\n')) { const m = l.match(/^\s*['"]?(--?[\w-]+|[\w-]+)['"]?\s*:\s*['"]?([^'"#]+?|#[0-9a-fA-F]+)['"]?\s*$/); if (m) decl[m[1].startsWith('--') ? m[1] : '--' + m[1]] = m[2].trim().toLowerCase(); }
-  if (!Object.keys(decl).length) problems.push(`${design} frontmatter has no tokens: block to compare with CSS :root`);
-  else if (Object.keys(rootVars).length) for (const [k, v] of Object.entries(decl)) { if (!(k in rootVars)) problems.push(`${design} token ${k} is not defined in CSS :root`); else if (rootVars[k].replace(/\s+/g, '') !== v.replace(/\s+/g, '')) problems.push(`token ${k}: DESIGN.md says ${v} but CSS :root says ${rootVars[k]}`); }
+  const decl = {};
+  for (const l of tb.split('\n')) {
+    const m = l.match(/^\s*['"]?(--?[\w-]+|[\w-]+)['"]?\s*:\s*['"]?([^'"#]+?|#[0-9a-fA-F]+)['"]?\s*$/);
+    if (!m) continue;
+    const rawKey = m[1].replace(/^--/, '').toLowerCase();
+    if (rawKey === 'default-surface' || rawKey === 'allow-fonts' || rawKey === 'font-exceptions') continue;
+    decl[m[1].startsWith('--') ? m[1].toLowerCase() : '--' + rawKey] = m[2].trim().toLowerCase();
+  }
+  if (!Object.keys(decl).length) {
+    if (ds.mode !== 'legacy-colors') problems.push(`${design} frontmatter has no tokens: block to compare with CSS :root`);
+  } else if (Object.keys(rootVars).length) {
+    for (const [k, v] of Object.entries(decl)) {
+      if (!(k in rootVars)) problems.push(`${design} token ${k} is not defined in CSS :root`);
+      else if (rootVars[k].replace(/\s+/g, '') !== v.replace(/\s+/g, '')) problems.push(`token ${k}: DESIGN.md says ${v} but CSS :root says ${rootVars[k]}`);
+    }
+  }
 }
 // Buttons must match the style sheet, and text on a light accent needs the dark ink token (v0.6.0).
 {

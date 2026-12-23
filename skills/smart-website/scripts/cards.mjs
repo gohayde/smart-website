@@ -3,6 +3,8 @@
 // and answered, and refuses a card that breaks the card rules (one question, 2 to 4 options, my pick first and marked, a consequence line each).
 //   node cards.mjs record --id <id> --question "<one question?>" --options "Label :: consequence | Label :: consequence" [--cmd <passcmd>] [--answer "<label>"] [--quote "<his words>"]
 //   node cards.mjs fallback --runner codex|claude [--quote "<his words>"]     the ONE Gemini-fallback decision of :setup (needs card id gemini-fallback)
+//   node cards.mjs look --archetype <id> --card <id> [--accent-hue <hex|deg|name>] [--radius <0|small|large|pill|px>] [--hero-shape <shape>] [--neutral-temp <temp>] [--display-class <class>] [--same-family --same-family-card <id> --same-family-reason "<why>" --quote "<his words>"]
+//   node cards.mjs same-family --card <id> --reason "<why>" [--quote "<his words>"]  records Hadi's sibling-site waiver on private/LOOK.json
 //   node cards.mjs decision --cmd typeset --decision apply|skip|change --card <id>   one decision per :pass proposal (needs the card bound to the current passSig)
 //   node cards.mjs check-pass                                                 gate helper: all nine pass commands have a decision and a card
 //   node cards.mjs assumption --text "<fact>" --card <id>                     a fact the client brief does not hold, approved by card
@@ -11,6 +13,7 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync, appendFileSync } fr
 import { dirname } from 'node:path';
 import { createHash } from 'node:crypto';
 import { PASS_ORDER } from './registry.mjs';
+import { loadLooks, hueFromInput, normalizeRadiusStep } from './surface-lib.mjs';
 // A card and its decision belong to ONE patch and its pictures: a re-run that produces a different patch or pictures needs a new card and answer.
 const passSig = c => { const h = createHash('sha256'); for (const f of [`private/pass/${c}.patch`, `private/pass/${c}-before.png`, `private/pass/${c}-after.png`, `private/pass/${c}-before-390.png`, `private/pass/${c}-after-390.png`]) h.update(f.split('/').pop().replace(c, '') + ':' + (existsSync(f) ? createHash('sha256').update(readFileSync(f)).digest('hex') : 'none') + ';'); return h.digest('hex'); };
 const [cmd, ...rest] = process.argv.slice(2);
@@ -90,8 +93,64 @@ if (cmd === 'record') {
   if (bad.length) { console.log('PASS DECISIONS FAIL\n- ' + bad.join('\n- ')); process.exit(1); }
   wj('private/pass/decisions-check.json', { ok: true, decisions: Object.fromEntries(PASS_ORDER.map(c => [c, o[c].decision])), at: new Date().toISOString() });
   console.log('pass decisions ok: ' + PASS_ORDER.map(c => `${c}=${o[c].decision}`).join(', '));
+} else if (cmd === 'look') {
+  const archId = flag('--archetype'), cardId = flag('--card', 'look');
+  if (!archId) die('--archetype <id> is required (see references/looks.json)');
+  const looksData = loadLooks();
+  const arch = (looksData.archetypes || []).find(a => a.id === archId);
+  if (!arch) die(`unknown archetype "${archId}"; valid ids: ${(looksData.archetypes || []).map(a => a.id).join(', ')}`);
+  const cf = jr(`private/cards/${cardId}.json`);
+  if (!cf || !cf.answer) die(`no answered card private/cards/${cardId}.json. Ask the ONE look card first (3 archetype options for the trade), record it with cards.mjs record --id ${cardId}, then run cards.mjs look`);
+  const enums = looksData.enums || {};
+  const displayFontClass = (flag('--display-class') || arch.displayFontClass).toLowerCase();
+  if (enums.displayFontClass && !enums.displayFontClass.includes(displayFontClass)) die(`--display-class "${displayFontClass}" must be one of ${enums.displayFontClass.join(', ')}`);
+  const neutralTemperature = (flag('--neutral-temp') || arch.neutralTemperature).toLowerCase();
+  if (enums.neutralTemperature && !enums.neutralTemperature.includes(neutralTemperature)) die(`--neutral-temp "${neutralTemperature}" must be one of ${enums.neutralTemperature.join(', ')}`);
+  const radius = normalizeRadiusStep(flag('--radius') || arch.radius);
+  if (!radius) die(`--radius must be 0, small, large, pill, or a px/rem value`);
+  const heroShape = (flag('--hero-shape') || (arch.heroShapes || [])[0] || '').toLowerCase();
+  if (enums.heroShapes && !enums.heroShapes.includes(heroShape)) die(`--hero-shape "${heroShape}" must be one of ${enums.heroShapes.join(', ')}`);
+  const rawAccent = flag('--accent-hue') || (arch.accentFamilies || [])[0] || '';
+  const accentHue = hueFromInput(rawAccent);
+  if (accentHue === null) die(`--accent-hue "${rawAccent}" could not be parsed (pass a hex colour like #FF6B00, degrees 0-359, or a hue family like orange/teal/purple)`);
+  const accentHex = /^#[0-9a-f]{3,8}$/i.test(rawAccent) ? rawAccent : undefined;
+  const accentFamily = !accentHex && !/^-?\d/.test(rawAccent) ? rawAccent.toLowerCase() : (arch.accentFamilies || [])[0];
+  let sameFamilyFields = { sameFamily: false };
+  if (rest.includes('--same-family')) {
+    const sfCard = flag('--same-family-card'), sfReason = flag('--same-family-reason', '').trim();
+    const sfCf = sfCard ? jr(`private/cards/${sfCard}.json`) : null;
+    const sfQuote = (flag('--quote') || (sfCf && sfCf.quote) || '').trim();
+    if (!sfReason) die('--same-family needs --same-family-reason "<why>"');
+    if (!sfCf || !sfCf.answer || /^(no|skip|cancel)/i.test(sfCf.answer)) die(`--same-family needs an answered approval card private/cards/${sfCard || '<id>'}.json`);
+    if (!sfQuote || /\b(hold|pause|don.t do anything|not yet)\b/i.test(sfQuote)) die('--same-family needs Hadi\'s recorded --quote "<his words>" (not a hold)');
+    sameFamilyFields = { sameFamily: true, sameFamilyCard: sfCard, sameFamilyReason: sfReason, sameFamilyQuote: sfQuote };
+  }
+  const allowFonts = (flag('--allow-fonts', '') || '').split(',').map(s => s.trim()).filter(Boolean);
+  const out = {
+    id: arch.id, name: arch.name, tone: arch.tone, displayFontClass,
+    accentHue, accentFamily, ...(accentHex ? { accentHex } : {}),
+    neutralTemperature, radius, heroShape,
+    card: cardId, answer: cf.answer, quote: flag('--quote') || cf.quote || undefined,
+    ...(allowFonts.length ? { allowFonts } : {}),
+    ...sameFamilyFields,
+    at: new Date().toISOString(),
+  };
+  wj('private/LOOK.json', out);
+  console.log(`look recorded: ${arch.id} (${arch.tone}, ${displayFontClass}, accent ${accentHue}deg, radius ${radius}, hero ${heroShape})`);
+} else if (cmd === 'same-family') {
+  const cardId = flag('--card'), reason = flag('--reason', '').trim();
+  const lk = jr('private/LOOK.json');
+  if (!lk || !lk.id) die('private/LOOK.json is missing; record the look archetype first with cards.mjs look');
+  if (!reason) die('--reason "<why the client wants a sibling look>" is required');
+  const cf = cardId ? jr(`private/cards/${cardId}.json`) : null;
+  if (!cf || !cf.answer || /^(no|skip|cancel)/i.test(cf.answer)) die(`no answered approval card private/cards/${cardId || '<id>'}.json`);
+  const quote = (flag('--quote') || cf.quote || '').trim();
+  if (!quote || /\b(hold|pause|don.t do anything|not yet)\b/i.test(quote)) die('same-family needs Hadi\'s recorded --quote "<his words>" (and not a hold)');
+  lk.sameFamily = true; lk.sameFamilyCard = cardId; lk.sameFamilyReason = reason; lk.sameFamilyQuote = quote; lk.sameFamilyAt = new Date().toISOString();
+  wj('private/LOOK.json', lk);
+  console.log(`same-family waiver recorded on private/LOOK.json (card ${cardId})`);
 } else if (cmd === 'assumption') {
   const t = flag('--text'), card = flag('--card'); const cf = jr(`private/cards/${card}.json`);
   if (!t || !cf || !cf.answer || /^(no|leave)/i.test(cf.answer)) die('needs --text and an answered card that approves it');
   const f = 'docs/approved-assumptions.json'; const a = jr(f) || []; a.push({ text: t, card, at: new Date().toISOString() }); wj(f, a); console.log('assumption approved and listed for the handoff');
-} else { console.log('usage: cards.mjs record|fallback|decision|check-pass|assumption (see the top of the file)'); process.exit(2); }
+} else { console.log('usage: cards.mjs record|fallback|look|same-family|decision|check-pass|assumption (see the top of the file)'); process.exit(2); }

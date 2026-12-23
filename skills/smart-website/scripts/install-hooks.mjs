@@ -12,8 +12,9 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url)); const dest = '.smart-website';
 mkdirSync(dest, { recursive: true });
 for (const f of readdirSync(HERE).filter(f => f.endsWith('.mjs'))) cpSync(join(HERE, f), join(dest, f));
-if (existsSync(join(HERE, '..', 'references', 'claims-vocab.json'))) cpSync(join(HERE, '..', 'references', 'claims-vocab.json'), join(dest, 'claims-vocab.json'));
-if (existsSync(join(HERE, '..', 'references', 'claims-vocab-health.json'))) cpSync(join(HERE, '..', 'references', 'claims-vocab-health.json'), join(dest, 'claims-vocab-health.json')); // the brief check reads it from next to the scripts
+for (const ref of ['claims-vocab.json', 'claims-vocab-health.json', 'looks.json', 'builds-registry.json']) {
+  if (existsSync(join(HERE, '..', 'references', ref))) cpSync(join(HERE, '..', 'references', ref), join(dest, ref));
+}
 { let v = 'unknown'; for (const f of [join(HERE, '..', '..', '..', '.claude-plugin', 'plugin.json'), join(HERE, 'VERSION.json')]) { try { v = JSON.parse(readFileSync(f, 'utf8')).version; break; } catch {} } writeFileSync(join(dest, 'VERSION.json'), JSON.stringify({ version: v }) + '\n'); }
 const out = [`copied the scripts to ${dest}/ (commit this folder so CI and the hooks use the same version)`];
 const gp = spawnSync('git', ['rev-parse', '--git-path', 'hooks'], { encoding: 'utf8' });

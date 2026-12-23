@@ -21,7 +21,7 @@ Read `package.json`, routing, components, styling, UI library, animation librari
 - Icons: replace any set with Phosphor inline SVG.
 
 ## 3. Styling
-Tailwind v4 through `@tailwindcss/vite`. Port colours, fonts, radius pair, spacing and the five surface tokens (`--s-dark`, `--s-light`, `--s-tint`, `--s-band`, `--s-image`) into one tokens file. Remove the old styling library once a component matches visually. No raw hex in section CSS (`scripts/check-cohesion.mjs tokens`).
+Tailwind v4 through `@tailwindcss/vite`. Port colours, fonts, radius pair, spacing and the project's defined `--s-<name>` surface tokens (at least 3 surfaces + `default-surface:`, or legacy five surfaces) into one tokens file. Remove the old styling library once a component matches visually. No raw hex in section CSS (`scripts/check-cohesion.mjs tokens`).
 
 ## 4. Motion
 CSS and `IntersectionObserver` reveals first, then GSAP + ScrollTrigger in an island for pinned or scrubbed scenes, Lenis only if it improves feel and honours reduced motion. Port existing animations rather than mixing systems.

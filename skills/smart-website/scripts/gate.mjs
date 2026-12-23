@@ -20,6 +20,7 @@ import { EXPORT_DIR, digestDir, buildDirName, gitHead, sameShip } from './export
 import { stateProblems, readState } from './state.mjs';
 import { PASS_ORDER } from './registry.mjs';
 import { replyProblems } from './check-reply.mjs';
+import { parseDesignSurfaces, loadLooks } from './surface-lib.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const cohesion = mode => { const r = spawnSync('node', [join(HERE, 'check-cohesion.mjs'), mode], { encoding: 'utf8' }); if (r.status === 0) return []; const l = (r.stdout || '').split('\n').filter(x => x.startsWith('- ')).map(x => x.slice(2)); return l.length ? l : [`check-cohesion ${mode} crashed or printed nothing (exit ${r.status}): ${(r.stderr || '').split('\n').find(Boolean) || 'no message'}. A crashed check is a failed check`]; };
 const [cmd, p, ...rest0] = process.argv.slice(2); const rest = p && String(p).startsWith('--') ? [p, ...rest0] : rest0; // a command with flags only (pages-open) must not lose its first flag
@@ -61,7 +62,7 @@ function required(n) {
     case 0: return ['tool-check'];
     case 1: return ['lane'];
     case 2: return ['research-competitors', 'brief-form', ...(L === 'reference' ? ['reference-breakdown'] : [])];
-    case 3: return L === 'base' ? ['impeccable-init-style'] : ['impeccable-init-style', 'impeccable-shape-site', 'impeccable-document-style', 'style-sheet-image'];
+    case 3: return L === 'base' ? ['impeccable-init-style'] : ['impeccable-init-style', 'impeccable-shape-site', 'impeccable-document-style', 'style-sheet-image', 'look-distinct'];
     case 4: return L === 'base' ? ['website-pass', 'slots-validated', 'content-check'] : ['sitemap-builder', 'website-pass', 'rhythm', 'content-check'];
     case 5: return L === 'base' ? ['brief-check-mock', 'approval'] : ['mock-images', 'assets', 'brief-check-mock', 'approval'];
     case 6: return L === 'base' ? ['build', 'lint-tokens'] : [...layoutShapes(), 'impeccable-design-home', ...(homeFirst() ? [] : ['impeccable-design-pages']), 'impeccable-extract-home', 'build', 'lint-tokens'];
@@ -151,10 +152,23 @@ function verify(n) {
   if (n === 3 && L === 'base') { need('PRODUCT.md', 200); need('private/BASE.json', 10); const bj = json('private/BASE.json'); if (!bj || !bj.base || !bj.preset) bad.push('private/BASE.json needs { "base": "<id from templates/index.json>", "preset": "<token preset id>" }'); }
   else if (n === 3) {
     need('PRODUCT.md', 200); need('private/style-sheet.html', 500); need('DESIGN.md', 300);
+    const lk = json('private/LOOK.json'); const looksData = loadLooks();
+    if (!lk || !lk.id) bad.push('private/LOOK.json is missing or has no archetype id (ask the look card first, then run `node scripts/cards.mjs look --archetype <id> --card <id>`)');
+    else {
+      if (!(looksData.archetypes || []).some(a => a.id === lk.id)) bad.push(`private/LOOK.json archetype "${lk.id}" is not in references/looks.json`);
+      if (!lk.tone || !lk.displayFontClass || !lk.heroShape) bad.push('private/LOOK.json must record tone, displayFontClass and heroShape (use `node scripts/cards.mjs look`)');
+      const lc = lk.card ? json(`private/cards/${lk.card}.json`) : null;
+      if (!lc || !lc.answer) bad.push(`private/LOOK.json needs an answered look card private/cards/${lk.card || 'look'}.json`);
+    }
     const dd = ex('DESIGN.md') ? readFileSync('DESIGN.md', 'utf8') : '';
-    for (const t of ['--s-dark', '--s-light', '--s-tint', '--s-band', '--s-image']) if (!dd.includes(t)) bad.push(`DESIGN.md does not define surface token ${t}`);
-    for (const t of ['--container', '--space-1', '--space-4']) if (!dd.includes(t)) bad.push(`DESIGN.md does not define ${t} (one container width, 12 columns, 4 spacing steps)`);
-    if (!/^---[\s\S]*?tokens:[\s\S]*?---/.test(dd)) bad.push('DESIGN.md has no frontmatter with a tokens: block (the source of truth; CSS :root is checked against it by lint-tokens)');
+    const ds = parseDesignSurfaces(dd);
+    bad.push(...ds.problems);
+    if (ds.mode === 'legacy-colors') {
+      if (!ds.legacySpacing.container && !dd.includes('--container')) bad.push('DESIGN.md has no container width (spacing.container or --container)');
+    } else {
+      for (const t of ['--container', '--space-1', '--space-4']) if (!dd.includes(t)) bad.push(`DESIGN.md does not define ${t} (one container width, 12 columns, 4 spacing steps)`);
+      if (!/^---[\s\S]*?tokens:[\s\S]*?---/.test(dd)) bad.push('DESIGN.md has no frontmatter with a tokens: block (the source of truth; CSS :root is checked against it by lint-tokens)');
+    }
     need('private/style-sheet.png', 1000);
     if (!/card/i.test(dd)) bad.push('DESIGN.md has no card component spec (one card: image ratio, icon slot, title, 2 lines, one action)');
   }

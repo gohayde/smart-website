@@ -2,7 +2,7 @@
 
 Why: a score needs something real to compare to, and Hadi's eye needs examples. This gallery is the bar for "10" in `scoring-rubric.md`.
 
-Status: seeded from the three live sites studied in the Zera Studio course (notes come from the lessons). Phase 0 of a project should open each in Chrome and save screenshots next to its entry. Add 5 to 7 local-business examples (clinic, dental, legal, home service) as they are found and judged, using the entry format below. Never copy any site. Study it, name what works, and use the idea.
+Status: seeded with calm editorial/studio examples (from the Zera Studio course) AND loud brand-led local-trade examples so both `calm` and `loud` archetypes have real visual bars. Phase 0 of a project should open the matching-tone entries in Chrome and save screenshots next to each entry. Never copy any site. Study it, name what works, and use the idea.
 
 ## Entry format
 ```
@@ -14,7 +14,7 @@ Where it would be weak for a local business
 Screenshots: gallery/<name>-1440.png, -390.png
 ```
 
-## Seeded entries
+## Seeded entries (calm / editorial / studio)
 
 ### vanholz.co (studio portfolio)
 - Hierarchy: huge heavy project names on one side, tiny studio name and location in the corner, empty left side. Three clear levels: big, medium, small.
@@ -37,10 +37,34 @@ Screenshots: gallery/<name>-1440.png, -390.png
 - Steal: a few strong modules repeated, so the whole page feels like one system.
 - Weak for a local business: needs real photos of the team and place instead of 3D renders.
 
+## Loud local-trade entries (ideas only — never copy)
+
+### voltvikings.com (electrical contractor — electric-loud)
+- Trade and goal: residential and commercial electrician; fast phone calls and quote requests.
+- What makes it work: bold mascot logo anchoring the whole brand; heavy condensed uppercase display type (`Saira`); saturated full-colour brand sections (purple + orange + teal) with clear contrast breaks instead of pale neutrals; custom illustrated service icons drawn in one consistent style; full-bleed mountain illustration hero that owns a memorable visual world; prominent click-to-call phone button right in the header alongside the main CTA.
+- Steal (idea only, never the assets): combining a memorable trade mascot, heavy condensed caps, saturated full-colour section alternation, and one cohesive custom illustrated icon set so the site feels as unmistakable as a wrapped service van.
+- Weak for a local business: can feel visually busy if hierarchy or section padding slips; depends completely on real, cohesive custom illustration assets (cheap mixed clip-art ruins it); saturated backgrounds need strict AA contrast checks.
+- Screenshots: to verify in Chrome (`gallery/voltvikings-1440.png`, `-390.png`).
+
+### mistersparky.com (residential electrical service — industrial-bold / electric-loud)
+- Trade and goal: residential electrical repair and installation; urgent phone bookings and same-day dispatch.
+- What makes it work: unmistakable fleet-van palette (high-visibility safety yellow, red accent, and heavy charcoal dark headers); bold blocky/condensed display type carrying one sharp promise ("On-Time Electrician"); oversized click-to-call phone number and booking trigger pinned in the top bar; clear service category blocks and guarantee proof above the fold.
+- Steal (idea only, never the assets): carrying real physical service-van and uniform colours directly into the site's surface tokens so a homeowner instantly connects the website to the crew at their door.
+- Weak for a local business: national-franchise promo banners and stacked navigation bars crowd the top on mobile; an independent local trade should keep one clean header and one sticky CTA.
+- Screenshots: to verify in Chrome (`gallery/mistersparky-1440.png`, `-390.png`).
+
+### 1800gotjunk.com (junk removal — bright-playful / electric-loud)
+- Trade and goal: on-demand residential and commercial junk removal; instant booking and service-area check.
+- What makes it work: loud, upbeat signature palette (saturated royal blue and bright lime green broken up by crisp white sections); bold friendly display headlines paired with a single-idea promise ("Point. It disappears.") and immediate action bar right in the hero; smiling uniformed crew and branded truck photography paired with clean custom icons.
+- Steal (idea only, never the assets): one unmistakable visual hook (bright branded truck + one-line promise + immediate action trigger) carried cleanly across high-contrast full-colour sections.
+- Weak for a local business: multi-region franchise postcode finders and deep menus add friction for a single-city operator; keep navigation flat and forms one-question-at-a-time.
+- Screenshots: to verify in Chrome (`gallery/1800gotjunk-1440.png`, `-390.png`).
+
 ## Add next (from the course, to be reviewed when modules 04 and 05 are finished)
 More examples and the breakdown method from the "Reference Deconstruction" module.
 
 ## How to use this gallery (and what it still lacks)
 - Each entry needs: a screenshot at 1440 and 390, the trade, 3 lines on why it works (the specific proof, image or composition), and one paired "competent but generic" example from the same trade so the difference is visible. Only entries that have both count when scoring Distinction.
-- **Local-business entries (clinic and dental, legal, home services, boutique hospitality) are still to be added from Hadi design examples.** The skill must not claim a gallery match for a trade that has no entry; in that case the reviewer states which of the three seed sites is the nearest bar and why.
+- Match the project's recorded `tone` in `private/LOOK.json` (`calm` vs `loud`): score calm clinics/editorial builds against the calm entries and loud trade builds against the loud local-trade entries.
+- **Additional local-business entries (clinic and dental, legal, plumbing, roofing, boutique hospitality) are still to be added from Hadi design examples with Chrome captures.** The skill must not claim a verified live screenshot match for an entry still marked "to verify in Chrome" until its screenshots are captured.
 - Capture screenshots once and store them in this folder; do not re-capture live sites on every run.

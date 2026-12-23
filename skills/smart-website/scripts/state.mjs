@@ -9,6 +9,7 @@
 import { existsSync, readFileSync, writeFileSync, mkdirSync, realpathSync, readdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parseDesignSurfaces, readFontExceptions } from './surface-lib.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FILE = 'private/project-state.json';
 const jr = f => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
@@ -44,7 +45,10 @@ function facts() {
   const pagesOpen = /Scope:\s*full/i.test(sc) && log.some(e => e.event === 'pages-open');
   if (next === 7 && !pagesOpen && rc.some(i => /^score-\d+$/.test(i)) && !rc.includes('pass-decisions')) nextCmd = rc.includes('impeccable-critique-prepass') ? 'pass' : 'score (rounds), then pass';
   const wf = existsSync('WORKFLOW.md') ? readFileSync('WORKFLOW.md', 'utf8') : ''; const held = ((wf.match(/##\s*Held\s*\n([\s\S]*?)(\n##\s|$)/i) || [])[1] || '').split('\n').filter(l => /^\s*[-*]\s+\S/.test(l) && !/\[(done|dropped)\]/i.test(l)).map(l => l.replace(/^\s*[-*]\s+/, ''));
-  return { stk, scope, lane, done, names, next, nextCmd, held, commit: git(['rev-parse', '--short', 'HEAD']), branch: git(['rev-parse', '--abbrev-ref', 'HEAD']) };
+  const look = jr('private/LOOK.json');
+  const ds = existsSync('DESIGN.md') ? parseDesignSurfaces('DESIGN.md') : null;
+  const fontExceptions = readFontExceptions();
+  return { stk, scope, lane, done, names, next, nextCmd, held, look, ds, fontExceptions, commit: git(['rev-parse', '--short', 'HEAD']), branch: git(['rev-parse', '--abbrev-ref', 'HEAD']) };
 }
 const cmd = process.argv[2];
 if ((process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) || (process.argv[1] || '').endsWith('state.mjs')) {
@@ -52,7 +56,10 @@ if ((process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1
   else if (cmd === 'accept') { const st = readState() || {}; const now = skillNow(); st.accepted = [...new Set([...(st.accepted || []), now.version])]; mkdirSync('private', { recursive: true }); writeFileSync(FILE, JSON.stringify(st, null, 2) + '\n'); console.log('accepted skill version ' + now.version + ' (logged in private/project-state.json; add a line to WORKFLOW.md change log)'); }
   else if (cmd === 'show' || cmd === 'sync') {
     const f = facts(); const now = skillNow(); const st = readState();
-    const lines = [`Skill: smart-website ${now.version} (${now.path})${st && st.skillVersion !== now.version ? '  MISMATCH: project pinned ' + st.skillVersion : ''}`, `Stack: ${f.stk}   Lane: ${f.lane}   Scope: ${f.scope}`, `Branch: ${f.branch || 'n/a'} @ ${f.commit || 'n/a'}`,
+    const lookLine = f.look && f.look.id ? `Look: ${f.look.id} (${f.look.tone || 'calm'}, ${f.look.displayFontClass || '?'}, hero: ${f.look.heroShape || '?'})${f.look.sameFamily ? ' [sameFamily]' : ''}` : null;
+    const surfLine = f.ds && f.ds.names.length ? `Surfaces: ${f.ds.names.join(', ')}${f.ds.defaultSurface ? ` (default: ${f.ds.defaultSurface})` : ''}` : null;
+    const fontExLine = f.fontExceptions && f.fontExceptions.length ? `Font exception: ${f.fontExceptions.join(', ')}` : null;
+    const lines = [`Skill: smart-website ${now.version} (${now.path})${st && st.skillVersion !== now.version ? '  MISMATCH: project pinned ' + st.skillVersion : ''}`, `Stack: ${f.stk}   Lane: ${f.lane}   Scope: ${f.scope}`, ...(lookLine ? [lookLine] : []), ...(surfLine ? [surfLine] : []), ...(fontExLine ? [fontExLine] : []), `Branch: ${f.branch || 'n/a'} @ ${f.commit || 'n/a'}`,
       'Gates: ' + f.names.map((n, i) => `${i} ${f.done[i] ? (f.done[i].backfill ? 'BACKFILLED' : 'done') : 'open'}`).join(' | '), `Next: ${f.next === -1 ? 'all gates done' : 'phase ' + f.next + ' (' + f.names[f.next] + ')'}`, `Next command: /smart-website:${f.nextCmd}`, ...(f.held.length ? [`Held (waiting for a later pass): ${f.held.join('; ')}`] : [])];
     console.log(lines.join('\n'));
     // Explain git words once, in one plain line, the first time a project meets them.
