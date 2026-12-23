@@ -5,7 +5,7 @@
 // Fails on: undefined surface in RHYTHM.md; a section whose sampled surface differs from RHYTHM.md; two identical dark non-default
 // surfaces touching; a legacy band not between contrasting sections; declared Rhythm edges violated; text contrast under 3:1.
 import { createRequire } from 'node:module';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseDesignSurfaces, LEGACY_FIVE, isDarkHex } from './surface-lib.mjs';
 
@@ -32,7 +32,8 @@ for (const l of rhythmText.split('\n')) {
   }
 }
 
-const b = await chromium.launch();
+const CH = process.env.SW_CHROME || ['C:/Program Files/Google/Chrome/Application/chrome.exe','C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe','/usr/bin/google-chrome','/usr/bin/chromium','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(f => { try { return statSync(f).isFile(); } catch { return false; } });
+let b; try { b = await chromium.launch(); } catch (e) { if (!CH) throw e; b = await chromium.launch({ executablePath: CH }); }
 const p = await b.newPage({ viewport: { width, height: 900 } });
 await p.goto(url, { waitUntil: 'load' });
 await p.waitForTimeout(700);

@@ -75,10 +75,10 @@ function required(n) {
 const MUTABLE_RE = /^(src|dist|out|public|content)\//;
 // Files a later phase edits on purpose (the score loop fixes src and rebuilds dist). An earlier phase's receipt must not re-hash them when a LATER phase asks;
 // the final state is held by the later phases' own receipts (lint-tokens-final, the export digest that Hadi's yes is tied to).
-const laterWriterExists = (filePath, afterSeq) => receipts().some(r => r.status === 'ok' && !registryProblem(r) && r.seq > afterSeq && (r.writes || []).some(w => w.path.replace(/\\/g, '/') === filePath.replace(/\\/g, '/')));
+const laterWriterExists = (filePath, afterSeq, reqIds) => receipts().some(r => r.status === 'ok' && !registryProblem(r) && (!reqIds || reqIds.has(r.id)) && r.seq > afterSeq && (r.writes || []).some(w => w.path.replace(/\\/g, '/') === filePath.replace(/\\/g, '/')));
 function verifyReceipts(n, { forEarlier = false } = {}) {
-  const bad = [];
-  for (const id of required(n)) {
+  const bad = []; const reqIds = new Set(required(n));
+  for (const id of reqIds) {
     const r = latest(id);
     if (!r && badLatest(id)) { bad.push(`${badLatest(id)}; a receipt that does not match the registry does not count`); continue; }
     if (!r) { bad.push(`missing receipt "${id}" (node scripts/run-skill.mjs ... --id ${id}); a file existing is not proof the step ran`); continue; }
@@ -96,7 +96,7 @@ function verifyReceipts(n, { forEarlier = false } = {}) {
       if (!ex(w.path)) bad.push(`receipt "${id}": output ${w.path} is gone`);
       else if (sha(w.path) !== w.sha256) {
         if (forEarlier && n >= 6 && MUTABLE_RE.test(norm)) continue;
-        if (!forEarlier && n === 8 && MUTABLE_RE.test(norm) && laterWriterExists(norm, r.seq)) continue;
+        if (!forEarlier && (n === 6 || n === 8) && MUTABLE_RE.test(norm) && laterWriterExists(norm, r.seq, reqIds)) continue;
         bad.push(`receipt "${id}": ${w.path} was edited after the receipt (hash differs). Re-run the owner skill, or make a new receipt with --reason "<why>"`);
       }
     }
@@ -113,7 +113,7 @@ function verify(n) {
   if (n === 0) {
     need('WORKFLOW.md', 40);
     const ag = ex('AGENTS.md') ? readFileSync('AGENTS.md', 'utf8') : ''; const wf = ex('WORKFLOW.md') ? readFileSync('WORKFLOW.md', 'utf8') : '';
-    const sm = ag.match(/^\s*(?:\*\*)?Stack(?:\*\*)?:\s*`?([\w-]+)/im);
+    const sm = ag.match(/^\s*(?:[-*]\s+)?(?:\*\*)?Stack(?:\*\*)?:\s*(?:\*\*)?\s*`?([\w-]+)/im);
     if (!sm) bad.push('AGENTS.md has no "Stack:" line (astro-static is the default for new sites; an existing repo must declare the stack it really has)');
     else {
       const pk = json('package.json'); const deps = pk ? { ...(pk.dependencies || {}), ...(pk.devDependencies || {}) } : {};
@@ -195,9 +195,11 @@ function verify(n) {
   }
   if (n === 5 && L === 'base') { if (!files('private/populated', /\.(png|jpe?g)$/i).length) bad.push('no populated screenshots in private/populated/ (Home and one service page, at 1440 and 390)'); need('private/ASSET-MANIFEST.json', 10); }
   else if (n === 5) {
-    if (!files('private/mocks', /\.(png|jpe?g)$/i).length) bad.push('no mock images in private/mocks/');
+    const mocks = files('private/mocks', /\.(png|jpe?g)$/i);
+    if (!mocks.length) bad.push('no mock images in private/mocks/');
+    else if (L === 'scratch' && (!mocks.filter(f => /1440/.test(f)).length || !mocks.filter(f => /390/.test(f)).length)) bad.push('private/mocks/ needs Home mock images at 1440 and 390 (file names contain 1440 and 390)');
     need('private/ASSET-MANIFEST.json', 10); need('private/CUT-LOG.md', 40);
-    { const sec0 = json('SECTION-MAP.json'); const nHome = sec0 && sec0.routes && (sec0.routes.home || []).length; const sbs = files('private/sbs', /\.(png|jpe?g)$/i); if (!sbs.filter(f => /1440/.test(f)).length || !sbs.filter(f => /390/.test(f)).length || (nHome && sbs.filter(f => /1440/.test(f)).length < nHome) || (nHome && sbs.filter(f => /390/.test(f)).length < nHome)) bad.push('private/sbs/ needs one reference-beside-build image per Home section at 1440 and at 390 (file names contain 1440 or 390)');
+    { const sec0 = json('SECTION-MAP.json'); const nHome = sec0 && sec0.routes && (sec0.routes.home || []).length; const sbs = files('private/sbs', /\.(png|jpe?g)$/i); if (L === 'reference' && (!sbs.filter(f => /1440/.test(f)).length || !sbs.filter(f => /390/.test(f)).length || (nHome && sbs.filter(f => /1440/.test(f)).length < nHome) || (nHome && sbs.filter(f => /390/.test(f)).length < nHome))) bad.push('private/sbs/ needs one reference-beside-build image per Home section at 1440 and at 390 (file names contain 1440 or 390)');
       const l5 = readLog().filter(e => e.event === 'done' && e.phase === 5).pop(); const sig = sec0 && sec0.routes ? createHash('sha256').update(JSON.stringify(Object.entries(sec0.routes).filter(([k]) => k === 'home').map(([k, v]) => [k, v.map(r => r.section_id)]))).digest('hex').slice(0, 16) : ''; if (l5 && l5.sectionSig && l5.sectionSig !== sig) bad.push('the section order or count changed after Hadi approved the mocks; the approval no longer applies. Reopen phase 5 and get a new yes'); }
     if (!files('private', /^rhythm-strip\.(png|jpe?g)$/i).length) bad.push('no private/rhythm-strip.png (coloured-block picture of the section rhythm; Hadi approves it with the mocks)');
     const man = json('private/ASSET-MANIFEST.json'), sec5 = json('SECTION-MAP.json');
@@ -211,7 +213,7 @@ function verify(n) {
   }
   if (n >= 6 && pagesOpened()) { const dc = json('private/pass/decisions-check.json'); if (!dc || dc.ok !== true) bad.push('Home :pass completion record private/pass/decisions-check.json is missing or not ok: true (Home must have finished its :pass before pages can clear gates 6-9)'); }
   if (n === 6) {
-    const ag6 = ex('AGENTS.md') ? readFileSync('AGENTS.md', 'utf8') : ''; const stk = ((ag6.match(/^\s*(?:\*\*)?Stack(?:\*\*)?:\s*`?([\w-]+)/im) || [])[1] || 'astro-static').toLowerCase(); const bo = ((ag6.match(/^\s*(?:\*\*)?Build output(?:\*\*)?:\s*`?([\w./-]+)/im) || [])[1] || (stk === 'nextjs-static' ? 'out' : stk === 'plain-html' ? '.' : 'dist')).replace(/\/$/, '');
+    const ag6 = ex('AGENTS.md') ? readFileSync('AGENTS.md', 'utf8') : ''; const stk = ((ag6.match(/^\s*(?:[-*]\s+)?(?:\*\*)?Stack(?:\*\*)?:\s*(?:\*\*)?\s*`?([\w-]+)/im) || [])[1] || 'astro-static').toLowerCase(); const bo = ((ag6.match(/^\s*(?:[-*]\s+)?(?:\*\*)?Build output(?:\*\*)?:\s*(?:\*\*)?\s*`?([\w./-]+)/im) || [])[1] || (stk === 'nextjs-static' ? 'out' : stk === 'plain-html' ? '.' : 'dist')).replace(/\/$/, '');
     if (!ex(join(bo, 'index.html'))) bad.push(`no build output ${bo}/index.html for stack ${stk} (set "Build output:" in AGENTS.md if it differs)`);
     bad.push(...cohesion('tokens')); if (stk !== 'plain-html') need('package.json', 20);
   }

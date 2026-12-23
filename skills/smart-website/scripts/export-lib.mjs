@@ -7,18 +7,18 @@ export const EXPORT_DIR = 'private/export';
 export const buildDirName = (root = '.') => {
   const agPath = join(root, 'AGENTS.md');
   const ag = existsSync(agPath) ? readFileSync(agPath, 'utf8') : '';
-  const stk = ((ag.match(/^\s*(?:\*\*)?Stack(?:\*\*)?:\s*`?([\w-]+)/im) || [])[1] || 'astro-static').toLowerCase();
-  return ((ag.match(/^\s*(?:\*\*)?Build output(?:\*\*)?:\s*`?([\w./-]+)/im) || [])[1] || (stk === 'nextjs-static' ? 'out' : stk === 'plain-html' ? '.' : 'dist')).replace(/\/$/, '');
+  const stk = ((ag.match(/^\s*(?:[-*]\s+)?(?:\*\*)?Stack(?:\*\*)?:\s*(?:\*\*)?\s*`?([\w-]+)/im) || [])[1] || 'astro-static').toLowerCase();
+  return ((ag.match(/^\s*(?:[-*]\s+)?(?:\*\*)?Build output(?:\*\*)?:\s*(?:\*\*)?\s*`?([\w./-]+)/im) || [])[1] || (stk === 'nextjs-static' ? 'out' : stk === 'plain-html' ? '.' : 'dist')).replace(/\/$/, '');
 };
 export const stackName = (root = '.') => {
   const agPath = join(root, 'AGENTS.md');
   const ag = existsSync(agPath) ? readFileSync(agPath, 'utf8') : '';
-  return ((ag.match(/^\s*(?:\*\*)?Stack(?:\*\*)?:\s*`?([\w-]+)/im) || [])[1] || 'astro-static').toLowerCase();
+  return ((ag.match(/^\s*(?:[-*]\s+)?(?:\*\*)?Stack(?:\*\*)?:\s*(?:\*\*)?\s*`?([\w-]+)/im) || [])[1] || 'astro-static').toLowerCase();
 };
 export const buildCmdFromAgents = (root = '.') => {
   const agPath = join(root, 'AGENTS.md');
   const ag = existsSync(agPath) ? readFileSync(agPath, 'utf8') : '';
-  const m = ag.match(/^\s*(?:\*\*)?Build command(?:\*\*)?:\s*`?([^`\r\n]+?)`?\s*$/im);
+  const m = ag.match(/^\s*(?:[-*]\s+)?(?:\*\*)?Build command(?:\*\*)?:\s*(?:\*\*)?\s*`?([^`\r\n]+?)`?\s*$/im);
   return m ? m[1].trim() : null;
 };
 export const SKIP_TOP = new Set(['node_modules', '.git', 'private', '.astro', '.smart-website', '.claude', '.wrangler']);

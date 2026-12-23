@@ -6,7 +6,14 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-const S = dirname(fileURLToPath(import.meta.url)); const dir = mkdtempSync(join(tmpdir(), 'sw-selftest-'));
+const S = dirname(fileURLToPath(import.meta.url));
+const refFile = name => [join(S, '..', 'references', name), join(S, name)].find(existsSync);
+if (process.argv.includes('--check-refs')) {
+  const miss = ['looks.json', 'builds-registry.json'].filter(f => { const p = refFile(f); if (!p) return true; try { JSON.parse(readFileSync(p, 'utf8')); return false; } catch { return true; } });
+  if (miss.length) { console.error('MISSING REFS: ' + miss.join(', ')); process.exit(1); }
+  console.log('refs ok'); process.exit(0);
+}
+const dir = mkdtempSync(join(tmpdir(), 'sw-selftest-'));
 const run = (script, ...args) => spawnSync('node', [join(S, script), ...args], { cwd: dir, encoding: 'utf8' });
 const w = (f, t) => { mkdirSync(dirname(join(dir, f)), { recursive: true }); writeFileSync(join(dir, f), t); };
 let fails = 0; const t = (name, cond, extra = '') => { console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${cond ? '' : '  ' + extra}`); if (!cond) fails++; };
@@ -380,7 +387,7 @@ r = run('state.mjs', 'show'); t('/smart-website with no argument: state show nam
 // ================= 0.6.1 Look (archetypes, distance check, flexible surfaces, loud looks) =================
 // 26. looks.json + cards.mjs look + phase 3 gate receipt count
 {
-  const looksFile = join(S, '..', 'references', 'looks.json');
+  const looksFile = refFile('looks.json');
   const looks = JSON.parse(readFileSync(looksFile, 'utf8'));
   const requiredIds = ['clinical-calm', 'editorial-warm', 'industrial-bold', 'electric-loud', 'rustic-craft', 'modern-minimal', 'bright-playful', 'luxury-dark'];
   const BANNED = new Set(['inter', 'geist', 'poppins', 'space grotesk', 'plus jakarta sans', 'manrope', 'dm sans', 'outfit', 'sora', 'instrument serif']);
@@ -458,7 +465,7 @@ r = run('state.mjs', 'show'); t('/smart-website with no argument: state show nam
   x = runD('check-distinct.mjs', '--project', 'northside-roofing-v1');
   t('roofing v1 look FAILS distance check against builds-registry.json', x.status === 1 && /LOOK-DISTINCT FAIL/.test(out(x)) && /too close/.test(out(x)), out(x));
   // Even against ONLY dr-ranen-rambrij in the registry (without northside-roofing-v1), roofing v1 still fails (only 2/5 axes differ)
-  const fullReg = JSON.parse(readFileSync(join(S, '..', 'references', 'builds-registry.json'), 'utf8'));
+  const fullReg = JSON.parse(readFileSync(refFile('builds-registry.json'), 'utf8'));
   wd2('only-rambrij.json', JSON.stringify({ version: 1, builds: fullReg.builds.filter(b => b.project === 'dr-ranen-rambrij') }));
   x = runD('check-distinct.mjs', '--registry', 'only-rambrij.json', '--project', 'northside-roofing-test');
   t('roofing v1 look ALSO FAILS against dr-ranen-rambrij alone (only 2/5 axes differ)', x.status === 1 && /only 2\/5 axes differ/.test(out(x)), out(x));
@@ -483,7 +490,7 @@ r = run('state.mjs', 'show'); t('/smart-website with no argument: state show nam
   t('distance check PASSES with valid sameFamily card + quote', x.status === 0 && /sameFamily waiver accepted/.test(out(x)), out(x));
 
   // Electric-loud (voltvikings-style) passes cleanly against real builds-registry.json and leaves skill registry untouched
-  const regBefore = readFileSync(join(S, '..', 'references', 'builds-registry.json'), 'utf8');
+  const regBefore = readFileSync(refFile('builds-registry.json'), 'utf8');
   const voltDesign = [
     '---',
     'name: Spark & Hammer Electrical',
@@ -526,7 +533,7 @@ r = run('state.mjs', 'show'); t('/smart-website with no argument: state show nam
   x = runD('run-skill.mjs', 'smart-website', 'look-distinct', '--id', 'look-distinct', '--exec', 'echo ok', '--writes', 'docs/previous-looks.json');
   t('faking look-distinct receipt with echo is refused by registry', x.status !== 0, out(x));
   x = runD('run-skill.mjs', 'smart-website', 'look-distinct', '--id', 'look-distinct', '--exec', 'node ' + JSON.stringify(join(S, 'check-distinct.mjs')) + ' --project spark-hammer', '--reads', 'DESIGN.md,private/LOOK.json', '--writes', 'docs/previous-looks.json');
-  const regAfter = readFileSync(join(S, '..', 'references', 'builds-registry.json'), 'utf8');
+  const regAfter = readFileSync(refFile('builds-registry.json'), 'utf8');
   t('electric-loud look PASSES via real look-distinct receipt, appends to docs/previous-looks.json, leaves skill registry untouched', x.status === 0 && regAfter === regBefore && /spark-hammer/.test(readFileSync(join(dd, 'docs/previous-looks.json'), 'utf8')), out(x));
   // A different project reusing that same electric-loud look fails against docs/previous-looks.json
   x = runD('check-distinct.mjs', '--project', 'copycat-electric');
@@ -641,6 +648,197 @@ r = run('state.mjs', 'show'); t('/smart-website with no argument: state show nam
   ws('src/styles/tokens.css', threeSurfCss.replace('Saira, sans-serif', 'Inter, sans-serif'));
   x = runS('lint-tokens.mjs');
   t('banned font (Inter) without a written exception FAILS lint-tokens', x.status === 1 && /banned font "inter"/i.test(out(x)), out(x));
+}
+
+// ================= 0.6.1 Ten-gate walk fixes (Findings 1-10 + minor observations) =================
+// 30. Finding 1 & 2: install-hooks.mjs and selftest.mjs run cleanly from .smart-website/
+{
+  const f1 = join(dir, 'f1-hooks'); mkdirSync(f1, { recursive: true });
+  let x = spawnSync('node', [join(S, 'install-hooks.mjs')], { cwd: f1, encoding: 'utf8' });
+  t('F1: initial install-hooks copies scripts and refs into .smart-website/', x.status === 0 && existsSync(join(f1, '.smart-website/install-hooks.mjs')) && existsSync(join(f1, '.smart-website/looks.json')) && existsSync(join(f1, '.smart-website/builds-registry.json')), out(x));
+  const vBefore = readFileSync(join(f1, '.smart-website/VERSION.json'), 'utf8');
+  writeFileSync(join(f1, 'package.json'), JSON.stringify({ name: 'f1', scripts: { build: 'echo ok' } }, null, 2));
+  x = spawnSync('node', [join(f1, '.smart-website/install-hooks.mjs')], { cwd: f1, encoding: 'utf8' });
+  const pk = JSON.parse(readFileSync(join(f1, 'package.json'), 'utf8'));
+  t('F1: re-running node .smart-website/install-hooks.mjs succeeds without ERR_FS_CP_EINVAL and wires package.json', x.status === 0 && pk.scripts.prebuild === 'node .smart-website/gate.mjs guard build' && pk.scripts['gate:merge'] === 'node .smart-website/gate.mjs guard merge' && readFileSync(join(f1, '.smart-website/VERSION.json'), 'utf8') === vBefore, out(x));
+  x = spawnSync('node', [join(f1, '.smart-website/gate.mjs'), 'guard', 'build'], { cwd: f1, encoding: 'utf8' });
+  t('F1 cheat: wired prebuild guard still refuses build before gates 0-5 are done', x.status === 1 && /GUARD BUILD CLOSED/.test(out(x)), out(x));
+
+  x = spawnSync('node', [join(f1, '.smart-website/selftest.mjs'), '--check-refs'], { cwd: f1, encoding: 'utf8' });
+  t('F2: .smart-website/selftest.mjs resolves looks.json and builds-registry.json with no ../references/', x.status === 0 && /refs ok/.test(out(x)), out(x));
+  const looksBak = readFileSync(join(f1, '.smart-website/looks.json'), 'utf8');
+  rmSync(join(f1, '.smart-website/looks.json'));
+  x = spawnSync('node', [join(f1, '.smart-website/selftest.mjs'), '--check-refs'], { cwd: f1, encoding: 'utf8' });
+  t('F2 cheat: missing looks.json in .smart-website/ fails --check-refs', x.status === 1 && /looks\.json/.test(out(x)), out(x));
+  writeFileSync(join(f1, '.smart-website/looks.json'), looksBak);
+  const stSrc = readFileSync(join(S, 'selftest.mjs'), 'utf8').split('\n').filter(l => !/refFile|F2:/.test(l)).join('\n');
+  t('F2: selftest.mjs has no bare join(S, "..", "references") calls left', !/join\(S,\s*['"]\.\.['"],\s*['"]references['"]/.test(stSrc));
+}
+
+// 31. Finding 3: flatJson keeps map_url, check-content matches maps.google.com, brief-lib strips URLs from address/phone extraction
+{
+  const f3 = join(dir, 'f3-maps'); mkdirSync(join(f3, 'content'), { recursive: true }); mkdirSync(join(f3, 'docs'), { recursive: true }); mkdirSync(join(f3, 'private'), { recursive: true });
+  const run3 = (sc, ...a) => spawnSync('node', [join(S, sc), ...a], { cwd: f3, encoding: 'utf8' });
+  writeFileSync(join(f3, 'SCOPE.md'), 'Trade: roofing\n');
+  writeFileSync(join(f3, 'docs/CLIENT-BRIEF.md'), '### Q: Address?\nUnit 4, Meanwood Road, Leeds LS7 2JW.\nMap: https://maps.google.com/?q=Meanwood+Road+Leeds+LS7+2JW.\n');
+  const allRowsExceptMap = ['who/name', 'who/credentials', 'who/years', 'who/story', 'who/photo', 'who/different', 'what/services', 'what/visit', 'what/for-whom', 'what/duration', 'what/cost', 'what/bring', 'proof/reviews', 'proof/rating', 'proof/associations', 'reach/cta', 'reach/phone', 'reach/whatsapp', 'reach/hours', 'reach/response-time', 'reach/parking-arrival', 'where/address', 'where/directions', 'where/landmarks', 'where/area-served', 'questions/faq', 'questions/payment', 'questions/insurance', 'questions/first-visit-steps', 'legal/privacy', 'legal/terms', 'legal/regulator'];
+  writeFileSync(join(f3, 'private/content-na.json'), JSON.stringify(Object.fromEntries(allRowsExceptMap.map(k => [k, 'na']))));
+  writeFileSync(join(f3, 'content/site.json'), JSON.stringify({ map_url: 'https://example.com/find-us' }));
+  let x = run3('check-content.mjs', '--src', 'content');
+  t('F3 cheat: non-map URL in map_url still FAILS where/map', x.status === 1 && /missing: where\/map/.test(out(x)), out(x));
+  writeFileSync(join(f3, 'content/site.json'), JSON.stringify({ map_url: 'https://maps.google.com/?q=Meanwood+Road+Leeds+LS7+2JW', dir: { href: 'https://www.google.com/maps/search/?api=1&query=Meanwood+Road+Leeds+LS7+2JW', label: 'Get directions' }, coords: 'https://maps.google.com/@53.8123456,-1.5432109,17z' }));
+  x = run3('check-content.mjs', '--src', 'content');
+  t('F3: map_url with maps.google.com PASSES check-content where/map', x.status === 0, out(x));
+  x = run3('check-brief.mjs', '--src', 'content', '--stage', 'mock');
+  t('F3: map URLs containing Road and GPS coords do NOT trigger false address or phone claims in check-brief', x.status === 0, out(x));
+  writeFileSync(join(f3, 'content/site.json'), JSON.stringify({ map_url: 'https://maps.google.com/?q=Meanwood+Road+Leeds+LS7+2JW', address: '99 Invented Road, Bradford BD1' }));
+  x = run3('check-brief.mjs', '--src', 'content', '--stage', 'mock');
+  t('F3 cheat: an actual invented street address still FAILS check-brief', x.status === 1 && /address/.test(out(x)), out(x));
+}
+
+// 32. Finding 4: guarantee(s) allowed on non-regulated trades when in CLIENT-BRIEF.md, still refused when unbriefed or on regulated trades
+{
+  const f4 = join(dir, 'f4-guarantee'); mkdirSync(join(f4, 'content'), { recursive: true }); mkdirSync(join(f4, 'docs'), { recursive: true });
+  const run4 = (sc, ...a) => spawnSync('node', [join(S, sc), ...a], { cwd: f4, encoding: 'utf8' });
+  writeFileSync(join(f4, 'SCOPE.md'), 'Trade: roofing\n');
+  writeFileSync(join(f4, 'docs/CLIENT-BRIEF.md'), '### Q: Guarantee?\nAll re-roofs carry a written 10-year workmanship guarantee.\n');
+  writeFileSync(join(f4, 'content/home.json'), JSON.stringify({ text: 'Backed by a written 10-year workmanship guarantee and clear guarantees on every job.' }));
+  let x = run4('check-brief.mjs', '--src', 'content', '--stage', 'mock');
+  t('F4: non-regulated trade with guarantee in CLIENT-BRIEF.md PASSES guarantee and plural guarantees', x.status === 0, out(x));
+  writeFileSync(join(f4, 'content/home.json'), JSON.stringify({ text: '100% satisfaction on every roof.' }));
+  x = run4('check-brief.mjs', '--src', 'content', '--stage', 'mock');
+  t('F4 cheat: non-guarantee outcome promise (100% satisfaction) still FAILS on non-regulated trade', x.status === 1 && /outcome promise/.test(out(x)), out(x));
+  writeFileSync(join(f4, 'docs/CLIENT-BRIEF.md'), '### Q: Services?\nRoof repairs and slate replacements across Leeds.\n');
+  writeFileSync(join(f4, 'content/home.json'), JSON.stringify({ text: 'Every repair comes with a workmanship guarantee.' }));
+  x = run4('check-brief.mjs', '--src', 'content', '--stage', 'mock');
+  t('F4 cheat: guarantee NOT mentioned in CLIENT-BRIEF.md still FAILS on non-regulated trade', x.status === 1 && /outcome promise/.test(out(x)), out(x));
+  writeFileSync(join(f4, 'SCOPE.md'), 'Trade: chiropractic clinic\n');
+  writeFileSync(join(f4, 'docs/CLIENT-BRIEF.md'), '### Q: Promise?\nWe offer a satisfaction guarantee on every visit.\n');
+  writeFileSync(join(f4, 'content/home.json'), JSON.stringify({ text: 'Satisfaction guarantee on every visit.' }));
+  x = run4('check-brief.mjs', '--src', 'content', '--stage', 'mock');
+  t('F4 cheat: regulated health trade STILL FAILS guarantee even when mentioned in CLIENT-BRIEF.md', x.status === 1 && /outcome promise/.test(out(x)), out(x));
+}
+
+// 33. Finding 5 & 6: Phase 5 scratch lane skips private/sbs (requires 1440+390 mocks); approval receipt requires handoff mode
+{
+  const f5 = join(dir, 'f5-mock'); mkdirSync(join(f5, 'private/mocks'), { recursive: true });
+  const run5 = (sc, ...a) => spawnSync('node', [join(S, sc), ...a], { cwd: f5, encoding: 'utf8' });
+  writeFileSync(join(f5, 'SECTION-MAP.json'), JSON.stringify({ routes: { home: [{ section_id: 'hero' }, { section_id: 'footer' }] } }));
+  writeFileSync(join(f5, 'private/ASSET-MANIFEST.json'), JSON.stringify({ assets: [] }));
+  writeFileSync(join(f5, 'private/CUT-LOG.md'), 'Cut 20 percent of planned elements: removed testimonials carousel and extra promo strip.');
+  writeFileSync(join(f5, 'private/rhythm-strip.png'), 'png');
+  writeFileSync(join(f5, 'private/mocks/home-v1-1440.png'), 'png');
+  writeFileSync(join(f5, 'private/lane.txt'), 'reference\n');
+  let x = run5('gate.mjs', 'done', '5', '--approved', 'v1', '--approved-quote', 'looks good');
+  t('F5 cheat (reference lane): missing private/sbs/ still FAILS gate 5', x.status === 1 && /private\/sbs\//.test(out(x)), out(x));
+  writeFileSync(join(f5, 'private/lane.txt'), 'scratch\n');
+  x = run5('gate.mjs', 'done', '5', '--approved', 'v1', '--approved-quote', 'looks good');
+  t('F5 cheat (scratch lane): missing 390 mock in private/mocks/ FAILS gate 5', x.status === 1 && /private\/mocks\/ needs Home mock images at 1440 and 390/.test(out(x)) && !/private\/sbs\//.test(out(x)), out(x));
+  writeFileSync(join(f5, 'private/mocks/home-v1-390.png'), 'png');
+  x = run5('gate.mjs', 'done', '5', '--approved', 'v1', '--approved-quote', 'looks good');
+  t('F5 (scratch lane): 1440+390 mocks with no private/sbs/ clear mock/sbs checks', !/private\/sbs\/|private\/mocks\//.test(out(x)), out(x));
+
+  // Finding 6: approval receipt must be handoff mode, required before done 5, and commands/mock.md matches
+  t('F6 cheat: done 5 without approval receipt fails naming missing receipt "approval"', /missing receipt "approval"/.test(out(x)), out(x));
+  writeFileSync(join(f5, 'private/CUT-LOG.md'), 'Cut 20 percent of planned elements: removed testimonials carousel and extra promo strip.'); // fresh mtime, so the freshness check cannot fire before the registry check
+  x = run5('run-skill.mjs', 'smart-website', 'approval', '--id', 'approval', '--exec', 'echo ok', '--writes', 'private/CUT-LOG.md');
+  t('F6 cheat: approval receipt in exec mode is refused by registry', x.status !== 0 && /handoff mode/.test(out(x)), out(x));
+  run5('run-skill.mjs', '--begin', 'smart-website', 'approval', '--id', 'approval');
+  run5('cards.mjs', 'record', '--id', 'mock-approval', '--question', 'Approve the Home mock and rhythm strip?', '--options', 'Approve these (Recommended) :: lock mocks | Change something :: revise', '--answer', 'Approve these');
+  x = run5('run-skill.mjs', 'smart-website', 'approval', '--id', 'approval', '--writes', 'private/cards/mock-approval.json');
+  t('F6: approval receipt made in handoff mode with mock-approval card is accepted', x.status === 0, out(x));
+  x = run5('gate.mjs', 'done', '5', '--approved', 'v1', '--approved-quote', 'looks good');
+  t('F6: gate 5 accepts the handoff approval receipt', !/missing receipt "approval"/.test(out(x)), out(x));
+  const mockCmdFile = join(S, '..', '..', '..', 'commands', 'mock.md');
+  if (existsSync(mockCmdFile)) {
+    const mockMd = readFileSync(mockCmdFile, 'utf8');
+    t('F6: commands/mock.md documents handoff approval receipt and brief-check-mock', /--begin smart-website approval --id approval/.test(mockMd) && /brief-check-mock/.test(mockMd));
+  }
+}
+
+// 34. Finding 7, 8, 9: places vocab as kind:place, "Closed Sunday" word order, hyphenated "10-year" & "30-minute"
+{
+  const f7 = join(dir, 'f7-brief'); mkdirSync(join(f7, 'content'), { recursive: true }); mkdirSync(join(f7, 'docs'), { recursive: true });
+  const run7 = (sc, ...a) => spawnSync('node', [join(S, sc), ...a], { cwd: f7, encoding: 'utf8' });
+  writeFileSync(join(f7, 'SCOPE.md'), 'Trade: roofing\n');
+  writeFileSync(join(f7, 'docs/claims-vocab.json'), JSON.stringify({ places: ['Leeds', 'Headingley', 'Chapel Allerton', 'Bradford'] }));
+  writeFileSync(join(f7, 'docs/CLIENT-BRIEF.md'), '### Q: Details?\nFamily roofers in Leeds, Headingley and Chapel Allerton since 2008.\nMonday to Friday 7:30am to 6:00pm, Saturday 8:00am to 2:00pm. Closed Sunday.\nFull re-roofs carry a 10-year workmanship guarantee, repairs a 2-year leak-free guarantee, and a 30-minute roof check.\n');
+  writeFileSync(join(f7, 'content/home.json'), JSON.stringify({
+    hero: 'Trusted family roofers in Leeds since 2008.',
+    review: 'Prompt fix on our terrace — Helen M., Headingley.',
+    areas: 'Covering Chapel Allerton and Leeds.',
+    hours: 'Monday to Friday 7:30am to 6:00pm. Saturday 8:00am to 2:00pm, closed Sunday. Sunday closed.',
+    warranty: '10 years workmanship guarantee, 2 years on repairs, 30 minutes inspection.',
+  }));
+  let x = run7('check-brief.mjs', '--src', 'content', '--stage', 'mock');
+  t('F7/F8/F9: places vocab, Closed Sunday/Sunday closed, and 10-year/2-year/30-minute PASS check-brief', x.status === 0, out(x));
+  writeFileSync(join(f7, 'content/home.json'), JSON.stringify({ areas: 'Serving Bradford homeowners.' }));
+  x = run7('check-brief.mjs', '--src', 'content', '--stage', 'mock');
+  t('F7 cheat: unbriefed place ("Bradford") in claims-vocab.json FAILS as place claim', x.status === 1 && /place "Bradford"/.test(out(x)), out(x));
+  writeFileSync(join(f7, 'content/home.json'), JSON.stringify({ hours: 'Closed Saturday.' }));
+  x = run7('check-brief.mjs', '--src', 'content', '--stage', 'mock');
+  t('F8 cheat: "Closed Saturday" FAILS when brief gives Saturday opening hours', x.status === 1 && /opening hours for sat/.test(out(x)), out(x));
+  writeFileSync(join(f7, 'content/home.json'), JSON.stringify({ warranty: '15-year guarantee on every job.' }));
+  x = run7('check-brief.mjs', '--src', 'content', '--stage', 'mock');
+  t('F9 cheat: unbriefed hyphenated "15-year" FAILS check-brief', x.status === 1 && /years "15-year"/.test(out(x)), out(x));
+  writeFileSync(join(f7, 'docs/CLIENT-BRIEF.md'), '### Q: Hours?\nMonday to Friday 7:30am to 6:00pm.\n');
+  writeFileSync(join(f7, 'content/home.json'), JSON.stringify({ hours: 'Closed Sunday.' }));
+  x = run7('check-brief.mjs', '--src', 'content', '--stage', 'mock');
+  t('F8 cheat: "Closed Sunday" FAILS when brief never mentions Sunday is closed', x.status === 1 && /never says sun is closed/.test(out(x)), out(x));
+}
+
+// 35. Finding 10: Phase 6 allows laterWriterExists for impeccable-extract-home after impeccable-design-home, refuses hand-edit or unregistered receipt
+{
+  const f10 = join(dir, 'f10-p6'); mkdirSync(join(f10, 'src/pages'), { recursive: true }); mkdirSync(join(f10, 'dist'), { recursive: true }); mkdirSync(join(f10, 'private'), { recursive: true });
+  const run10 = (sc, ...a) => spawnSync('node', [join(S, sc), ...a], { cwd: f10, encoding: 'utf8' });
+  writeFileSync(join(f10, 'SCOPE.md'), 'Scope: home-first\n');
+  writeFileSync(join(f10, 'AGENTS.md'), 'Stack: astro-static\n');
+  writeFileSync(join(f10, 'private/tools.json'), JSON.stringify({ seats: { gemini: { ok: true, status: 'ok' } } }));
+  writeFileSync(join(f10, 'dist/index.html'), '<html></html>');
+  run10('run-skill.mjs', '--begin', 'impeccable', 'design', '--id', 'impeccable-design-home');
+  writeFileSync(join(f10, 'src/pages/index.astro'), '<h1>v1</h1>\n');
+  let x = run10('run-skill.mjs', 'impeccable', 'design', '--id', 'impeccable-design-home', '--writes', 'src/pages/index.astro', '--ran-by', 'gemini');
+  t('F10 setup: impeccable-design-home receipt recorded', x.status === 0, out(x));
+  // Cheat 1: edit src/pages/index.astro with a non-required free-form receipt -> must still fail impeccable-design-home
+  run10('run-skill.mjs', '--begin', 'smart-website', 'sneaky', '--id', 'bypass-writer');
+  writeFileSync(join(f10, 'src/pages/index.astro'), '<h1>v2-sneaky</h1>\n');
+  run10('run-skill.mjs', 'smart-website', 'sneaky', '--id', 'bypass-writer', '--writes', 'src/pages/index.astro');
+  x = run10('gate.mjs', 'done', '6');
+  t('F10 cheat: non-required later receipt cannot bypass impeccable-design-home hash check', /impeccable-design-home.*edited after the receipt/.test(out(x)), out(x));
+  // Honest: impeccable-extract-home edits src/pages/index.astro and records it in --writes
+  run10('run-skill.mjs', '--begin', 'impeccable', 'extract', '--id', 'impeccable-extract-home');
+  writeFileSync(join(f10, 'src/pages/index.astro'), '<h1>v3-extracted</h1>\n');
+  x = run10('run-skill.mjs', 'impeccable', 'extract', '--id', 'impeccable-extract-home', '--writes', 'src/pages/index.astro', '--ran-by', 'gemini');
+  t('F10 setup: impeccable-extract-home receipt recorded', x.status === 0, out(x));
+  x = run10('gate.mjs', 'done', '6');
+  t('F10: Phase 6 accepts src/pages/index.astro refactored by later impeccable-extract-home receipt', !/impeccable-design-home.*edited after|impeccable-extract-home.*edited after/.test(out(x)), out(x));
+  // Cheat 2: hand-edit after impeccable-extract-home -> must fail
+  writeFileSync(join(f10, 'src/pages/index.astro'), '<h1>v4-hand-edit</h1>\n');
+  x = run10('gate.mjs', 'done', '6');
+  t('F10 cheat: hand-edit after impeccable-extract-home still FAILS gate 6', /impeccable-extract-home.*edited after the receipt/.test(out(x)), out(x));
+}
+
+// 36. Minor observations: AGENTS.md bullet+bold Stack regex, decorative light-accent elements in lint-tokens
+{
+  const fm = join(dir, 'f-minor'); mkdirSync(join(fm, 'src/styles'), { recursive: true }); mkdirSync(join(fm, 'content'), { recursive: true });
+  const runM = (sc, ...a) => spawnSync('node', [join(S, sc), ...a], { cwd: fm, encoding: 'utf8' });
+  writeFileSync(join(fm, 'AGENTS.md'), '- **Stack:** `astro-static`\n- **Build output:** `dist`\n');
+  let x = runM('state.mjs', 'show');
+  t('Minor 1: state.mjs reads bullet+bold "- **Stack:** `astro-static`"', /Stack: astro-static/.test(out(x)), out(x));
+  x = runM('gate.mjs', 'done', '0');
+  t('Minor 1: gate 0 accepts bullet+bold Stack line in AGENTS.md', !/no "Stack:" line/.test(out(x)), out(x));
+  writeFileSync(join(fm, 'AGENTS.md'), '# No stack here\n');
+  x = runM('gate.mjs', 'done', '0');
+  t('Minor 1 cheat: missing Stack line in AGENTS.md still FAILS gate 0', /no "Stack:" line/.test(out(x)), out(x));
+
+  writeFileSync(join(fm, 'content/site.json'), '{}');
+  writeFileSync(join(fm, 'DESIGN.md'), '---\ntokens:\n  accent: "#ffd000"\n  on-accent: "#111111"\n---\n');
+  writeFileSync(join(fm, 'src/styles/d.css'), ':root { --accent: #ffd000; --on-accent: #111111; }\n.brand-accent-bar { width: 6px; height: 24px; background: var(--accent); }\n.rule::after { content: ""; background: var(--accent); }\n.prog-fill { height: 100%; width: 25%; background: var(--accent); font-size: 0; }\n');
+  x = runM('lint-tokens.mjs');
+  t('Minor 2: non-text decorative light-accent bars/pseudo-elements PASS lint-tokens', x.status === 0, out(x));
+  writeFileSync(join(fm, 'src/styles/d.css'), ':root { --accent: #ffd000; --on-accent: #111111; }\n.badge { background: var(--accent); padding: var(--space-1); }\n');
+  x = runM('lint-tokens.mjs');
+  t('Minor 2 cheat: text container on light accent without dark ink token STILL FAILS lint-tokens', x.status === 1 && /without the dark ink token/.test(out(x)), out(x));
 }
 
 rmSync(dir, { recursive: true, force: true });

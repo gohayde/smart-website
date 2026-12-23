@@ -5,7 +5,7 @@
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i > -1 && process.argv[i + 1] && !process.argv[i + 1].startsWith('--') ? process.argv[i + 1] : d; };
-const ag = existsSync('AGENTS.md') ? readFileSync('AGENTS.md', 'utf8') : ''; const dist = arg('--dist', ((ag.match(/^\s*(?:\*\*)?Build output(?:\*\*)?:\s*`?([\w./-]+)/im) || [])[1] || 'dist').replace(/\/$/, ''));
+const ag = existsSync('AGENTS.md') ? readFileSync('AGENTS.md', 'utf8') : ''; const dist = arg('--dist', ((ag.match(/^\s*(?:[-*]\s+)?(?:\*\*)?Build output(?:\*\*)?:\s*(?:\*\*)?\s*`?([\w./-]+)/im) || [])[1] || 'dist').replace(/\/$/, ''));
 const out = arg('--out', 'private/check-links.json'); const problems = [];
 let sm = null; try { sm = JSON.parse(readFileSync(arg('--sitemap', 'SITEMAP.json'), 'utf8')); } catch {}
 if (!sm || !Array.isArray(sm.pages)) { console.log('CHECK-LINKS FAIL\n- SITEMAP.json is missing or has no pages[]'); process.exit(1); }

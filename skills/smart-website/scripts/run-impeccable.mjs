@@ -134,7 +134,7 @@ if (stage !== 'pass') {
 
 // ---- stage "pass": propose-only in a throwaway checkout
 if (existsSync(`private/pass/${cmd}.json`) && !arg('--reason')) die(`${cmd} already has a proposal (private/pass/${cmd}.json). To make a new one pass --reason "<why>"; the old card answer then stops counting (it belongs to the old patch) and Hadi gets a new card.`);
-const buildDir = (() => { try { const m = readFileSync('AGENTS.md', 'utf8').match(/^\s*(?:\*\*)?Build output(?:\*\*)?:\s*`?([\w./-]+)/im); if (m) return m[1]; } catch {} return existsSync('out') && !existsSync('dist') ? 'out' : 'dist'; })();
+const buildDir = (() => { try { const m = readFileSync('AGENTS.md', 'utf8').match(/^\s*(?:[-*]\s+)?(?:\*\*)?Build output(?:\*\*)?:\s*(?:\*\*)?\s*`?([\w./-]+)/im); if (m) return m[1]; } catch {} return existsSync('out') && !existsSync('dist') ? 'out' : 'dist'; })();
 if (!existsSync('package.json')) die('no package.json: the pass needs a project that builds');
 const SKIP = new Set(['node_modules', '.git', 'private', 'dist', 'out', '.astro', '.claude', '.wrangler']); // .smart-website IS copied: the project's own prebuild guard lives there
 const tmp = mkdtempSync(join(tmpdir(), `sw-pass-${cmd}-`));

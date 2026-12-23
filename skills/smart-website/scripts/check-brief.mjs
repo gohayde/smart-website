@@ -15,7 +15,7 @@
 // It is a net, not a judge: it finds claims the client never made. The agent still reads the copy. A match means "the brief says it", not "it is true".
 import { existsSync, readFileSync, writeFileSync, statSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { extract, same, sourceTexts, norm, jr } from './brief-lib.mjs';
+import { extract, same, sourceTexts, norm, jr, isHealthTrade } from './brief-lib.mjs';
 const has = n => process.argv.includes(n);
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i > -1 && process.argv[i + 1] && !process.argv[i + 1].startsWith('--') ? process.argv[i + 1] : d; };
 const BRIEF = arg('--brief', 'docs/CLIENT-BRIEF.md');
@@ -69,7 +69,11 @@ if (has('--coverage')) {
 } else {
   const free = new Set(['outcome']);
   for (const c of site) {
-    if (c.kind === 'outcome') { if (!bc.assumptions.includes(norm(c.text))) problems.push(`${c.file}: outcome promise "${c.text}". Regulated trades never promise results (references/regulated-trades.md)`); continue; }
+    if (c.kind === 'outcome') {
+      const allowed = (!isHealthTrade() && /^guarantee[ds]?$/i.test(c.text) && /\bguarantee[ds]?\b/i.test(bc.text)) || bc.assumptions.includes(norm(c.text));
+      if (!allowed) problems.push(`${c.file}: outcome promise "${c.text}". Regulated trades never promise results (references/regulated-trades.md); on other trades a guarantee must appear in CLIENT-BRIEF.md or an approved assumption`);
+      continue;
+    }
     if (c.kind === 'superlative') { if (!bc.text.includes(norm(c.text)) && !bc.assumptions.includes(norm(c.text))) problems.push(`${c.file}: unearned superlative "${c.text}" (the client never said it)`); continue; }
     if (c.kind === 'open-day') { if (bc.claims.some(b => (b.kind === 'open-day' && b.key === c.key) || (b.kind === 'hours' && b.key.days.includes(c.key))) || bc.assumptions.includes(norm(c.text))) continue; problems.push(`${c.file}: "${c.text}" (the brief does not say the business is open on ${c.key})`); continue; }
     if (c.kind === 'closed-day') { if (bc.claims.some(b => (b.kind === 'closed-day' && b.key === c.key))) continue; if (bc.claims.some(b => b.kind === 'hours' && b.key.days.includes(c.key))) { problems.push(`${c.file}: "${c.text}" but the brief gives opening hours for ${c.key}`); continue; } problems.push(`${c.file}: "${c.text}" (the brief never says ${c.key} is closed)`); continue; }

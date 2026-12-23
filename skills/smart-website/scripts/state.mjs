@@ -31,7 +31,7 @@ const git = a => { try { return (spawnSyncSafe('git', a) || '').trim(); } catch 
 import { spawnSync } from 'node:child_process';
 function spawnSyncSafe(c, a) { const r = spawnSync(c, a, { encoding: 'utf8' }); return r.status === 0 ? r.stdout : ''; }
 function facts() {
-  const ag = existsSync('AGENTS.md') ? readFileSync('AGENTS.md', 'utf8') : ''; const stk = (ag.match(/^\s*(?:\*\*)?Stack(?:\*\*)?:\s*`?([\w-]+)/im) || [])[1] || 'unknown';
+  const ag = existsSync('AGENTS.md') ? readFileSync('AGENTS.md', 'utf8') : ''; const stk = (ag.match(/^\s*(?:[-*]\s+)?(?:\*\*)?Stack(?:\*\*)?:\s*(?:\*\*)?\s*`?([\w-]+)/im) || [])[1] || 'unknown';
   const sc = existsSync('SCOPE.md') ? readFileSync('SCOPE.md', 'utf8') : ''; const scope = /Scope:\s*full/i.test(sc) ? 'full' : 'home-first (default)';
   const lane = existsSync('private/lane.txt') ? readFileSync('private/lane.txt', 'utf8').trim() : 'not chosen';
   const log = existsSync('private/phase-log.jsonl') ? readFileSync('private/phase-log.jsonl', 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : [];
