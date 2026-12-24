@@ -121,7 +121,11 @@ const prevRaw = existsSync(prevPath) ? jr(prevPath) : null;
 const prevEntries = loadEntries(prevRaw)
   .filter(e => !e.project || e.project !== current.project)
   .map(e => ({ ...e, _source: prevPath }));
-const allEarlier = [...regEntries, ...prevEntries];
+// A project that already shipped before this check existed has its own entry in the skill registry (e.g. the chiropractor).
+// Its approved look is grandfathered: it must still MATCH its own entry (no silent redesign, at most 1 of 5 axes drifted),
+// and it is not compared against builds that were made after it.
+const ownSeed = regEntries.find(e => e.project && e.project === current.project);
+const allEarlier = ownSeed ? [...prevEntries] : [...regEntries, ...prevEntries];
 
 function compareAxes(a, b) {
   const bFont = b.displayFontClass || classifyFont(b.displayFont);
@@ -143,6 +147,15 @@ function compareAxes(a, b) {
 }
 
 const tooClose = [];
+let grandfatheredNote = '';
+if (ownSeed) {
+  const own = compareAxes(current, ownSeed);
+  if (own.diffCount > 1) {
+    console.log(`LOOK-DISTINCT FAIL\n- "${current.project}" is a shipped project listed in builds-registry.json, but its look drifted from the approved one on ${own.diffCount}/5 axes (${own.axes.filter(x => x.differs).map(x => `${x.axis}: ${x.prev} -> ${x.cur}`).join('; ')}). An existing client keeps their approved look: restore it, or start a new project name for a real redesign.`);
+    process.exit(1);
+  }
+  grandfatheredNote = ` (shipped project: approved look in builds-registry.json kept, ${own.diffCount}/5 axes drifted)`;
+}
 for (const prev of allEarlier) {
   const cmp = compareAxes(current, prev);
   if (cmp.diffCount < 3) {
@@ -161,7 +174,7 @@ if (tooClose.length) {
     const reason = (look.sameFamilyReason || '').trim();
     const cardProblems = [];
     if (!reason) cardProblems.push('missing sameFamilyReason');
-    if (!card || !card.answer || /^(no|skip|cancel)/i.test(card.answer)) cardProblems.push(`no answered approval card private/cards/${cardId || '<id>'}.json`);
+    if (!card || !card.answer || /^(no|skip|cancel|switch|change|different|new|hold|wait)/i.test(card.answer)) cardProblems.push(`no answered approval card private/cards/${cardId || '<id>'}.json`);
     if (!quote || /\b(hold|pause|don.t do anything|not yet)\b/i.test(quote)) cardProblems.push('missing Hadi\'s recorded quote (or quote is a hold)');
     if (cardProblems.length) {
       console.log('LOOK-DISTINCT FAIL\n- ' + tooClose.map(x => x.summary).join('\n- ') + `\n- sameFamily waiver in ${lookPath} is invalid (${cardProblems.join('; ')}). Record it properly: node scripts/cards.mjs same-family --card <id> --reason "<why>" --quote "<his words>"`);
@@ -185,5 +198,5 @@ if (!has('--no-append')) {
 }
 
 const registryLine = JSON.stringify(current);
-console.log(`look-distinct ok: "${current.project}" (${current.archetype}, ${current.tone}) checked against ${allEarlier.length} earlier build(s)${waiverNote}`);
+console.log(`look-distinct ok: "${current.project}" (${current.archetype}, ${current.tone}) checked against ${allEarlier.length} earlier build(s)${grandfatheredNote}${waiverNote}`);
 console.log(`Registry line for 0.6.2 (add to references/builds-registry.json):\n${registryLine}`);

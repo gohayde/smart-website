@@ -197,9 +197,11 @@ export function parseDesignSurfaces(designInput = 'DESIGN.md') {
   }
 
   // Check if all 5 legacy surface names appear in DESIGN.md (either in tokens: or prose)
-  const hasAllLegacyFive = LEGACY_FIVE.every(n => new RegExp(`--s-${n}(?![\\w-])`).test(txt));
+  // Prose mentions do not count: each legacy name needs a real definition (`--s-dark: #112233`), or it is not a surface.
+  const legacyDefs = {}; for (const n of LEGACY_FIVE) { const m = txt.match(new RegExp(`--s-${n}\\s*:\\s*([^;\\n]*[^;\\s\\n][^;\\n]*)`)); if (m && /(#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(|oklch\(|var\(|[a-z]{3,})/.test(m[1])) legacyDefs[n] = m[1].trim().replace(/["',]+$/, ''); }
+  const hasAllLegacyFive = LEGACY_FIVE.every(n => legacyDefs[n]);
   if (hasAllLegacyFive && surfaces.size === 0) {
-    for (const n of LEGACY_FIVE) addSurf(n);
+    for (const n of LEGACY_FIVE) addSurf(n).bg = legacyDefs[n];
   }
 
   // Legacy pre-0.5.0 DESIGN.md (e.g., Dr Ranen Rambrij: colors: + typography: + spacing:, no tokens: block)

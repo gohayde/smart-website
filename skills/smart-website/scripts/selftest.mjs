@@ -158,6 +158,9 @@ w('private/pass/delight.patch', 'diff --git a b\n');
 w('private/pass/delight-after.png', 'changed-picture'); r = run('cards.mjs', 'decision', '--cmd', 'delight', '--decision', 'apply', '--card', 'dec-delight'); t('a card shown for older pictures is refused by decision', r.status !== 0 && /different delight patch/.test(out(r)), out(r)); w('private/pass/delight-after.png', 'b');
 r = run('cards.mjs', 'decision', '--cmd', 'polish', '--decision', 'apply', '--card', 'dec-delight'); t('one card cannot answer another proposal (cmd mismatch)', r.status !== 0 && /recorded for delight|one card per proposal/.test(out(r)), out(r));
 r = run('cards.mjs', 'check-pass'); t('check-pass PASSES once every proposal has its card and decision (applied and skipped are recorded)', r.status === 0 && /delight=skip/.test(out(r)), out(r));
+r = run('cards.mjs', 'decision', '--cmd', 'typeset', '--decision', 'skip', '--card', 'dec-typeset'); t('Codex blocker: a card answered "Apply it" cannot be logged as skip (the decision must follow the answer)', r.status !== 0 && /cannot be "skip"/.test(out(r)), out(r));
+card('dec-skip-x', 'colorize: apply it?', 'Apply it (Recommended) :: change lands | Skip it :: nothing changes', 'Skip it');
+w('private/pass/typeset.patch', 'diff --git a b\nnewer typeset proposal\n'); r = run('cards.mjs', 'record', '--id', 'dec-typeset', '--cmd', 'typeset', '--question', 'typeset: apply it?', '--options', 'Apply it (Recommended) :: change lands | Skip it :: nothing changes', '--answer', 'Apply it'); t('Codex blocker: an answered pass card cannot be re-bound to a newer patch', r.status !== 0 && /never re-bound/.test(out(r)), out(r)); w('private/pass/typeset.patch', 'diff --git a b\n');
 
 // 14. brief check: padel and open Sundays in a page the brief does not support
 w('content/site.json', '{}');
@@ -189,7 +192,7 @@ wd('SITEMAP.json', { pages: [{ slug: '/' }, { slug: '/services' }] }); w('AGENTS
 w('dist/index.html', '<a href="/services">S</a><a href="/old-page/">Old</a>'); w('dist/old-page/index.html', 'x');
 r = run('check-links.mjs'); t('check-links FAILS: a link and a built route that are not in SITEMAP.json', r.status === 1 && /old-page/.test(out(r)), out(r));
 rmSync(join(dir, 'dist/old-page'), { recursive: true }); w('dist/index.html', '<a href="/services">S</a>'); r = run('check-links.mjs'); t('check-links FAILS: a sitemap page that is not built yet is linked', r.status === 1 && /not built yet/.test(out(r)), out(r));
-w('dist/index.html', '<a href="#top">Top</a><a href="tel:+9715">Call</a>'); r = run('check-links.mjs'); t('check-links PASSES when every link is a built page in SITEMAP.json', r.status === 0, out(r));
+w('dist/services/index.html', 'x'); w('dist/index.html', '<a href="#top">Top</a><a href="tel:+9715">Call</a>'); r = run('check-links.mjs'); t('check-links PASSES when every link is a built page in SITEMAP.json', r.status === 0, out(r));
 
 // 18. The main CTA floats at all times, label read from the project, real Chromium at 1440 and 390 (skipped with a notice if Playwright is not installed)
 {
@@ -308,6 +311,13 @@ r = run('state.mjs', 'show'); t('/smart-website with no argument: state show nam
       writeFileSync(fr, "import { readFileSync, writeFileSync } from 'node:fs'; writeFileSync('src/index.html', readFileSync('src/index.html', 'utf8').replace('href=\"/contact\"', 'href=\"/book\"').replace('aria-label=\"Contact us\"', 'aria-label=\"Book now\"'));\n");
       const xl = ri('--cmd', 'layout', '--stage', 'pass'); const ml = JSON.parse(readFileSync(join(pd, 'private/pass/layout.json'), 'utf8'));
       t('a link href / aria-* attribute change with identical pictures sets attrsChanged:true and gets a card', xl.status === 0 && ml.samePictures === true && ml.attrsChanged === true && ml.visible === true, JSON.stringify(ml));
+      // 2b) Codex blocker: a changed form action, or a changed script, with identical pictures and text still needs a card
+      writeFileSync(fr, "import { readFileSync, writeFileSync } from 'node:fs'; writeFileSync('src/index.html', readFileSync('src/index.html', 'utf8').replace('<!-- note -->', '<form action=\"/send\" style=\"display:none\"></form>'));\n");
+      ri('--cmd', 'adapt', '--stage', 'pass'); const mfa = JSON.parse(readFileSync(join(pd, 'private/pass/adapt.json'), 'utf8'));
+      t('Codex blocker: a hidden form action change with identical pictures sets attrsChanged:true and gets a card', mfa.attrsChanged === true && mfa.visible === true, JSON.stringify(mfa));
+      writeFileSync(fr, "import { readFileSync, writeFileSync } from 'node:fs'; writeFileSync('src/index.html', readFileSync('src/index.html', 'utf8').replace('<!-- note -->', '<script>window.__x = 1</script>'));\n");
+      ri('--cmd', 'polish', '--stage', 'pass'); const mjs = JSON.parse(readFileSync(join(pd, 'private/pass/polish.json'), 'utf8'));
+      t('Codex blocker: a changed or added script with identical pictures sets attrsChanged:true and gets a card', mjs.attrsChanged === true && mjs.visible === true, JSON.stringify(mjs));
       // 3) Visible text change -> textChanged: true, touchesContent: true, visible: true
       writeFileSync(fr, "import { readFileSync, writeFileSync } from 'node:fs'; writeFileSync('src/index.html', readFileSync('src/index.html', 'utf8').replace('Hello', 'Hello there'));\n");
       ri('--cmd', 'distill', '--stage', 'pass'); const md = JSON.parse(readFileSync(join(pd, 'private/pass/distill.json'), 'utf8'));
@@ -426,6 +436,15 @@ r = run('state.mjs', 'show'); t('/smart-website with no argument: state show nam
   runD('cards.mjs', 'look', '--archetype', 'clinical-calm', '--card', 'look', '--accent-hue', '#C8432A', '--radius', '0', '--hero-shape', 'split', '--neutral-temp', 'cool');
   let x = runD('check-distinct.mjs', '--registry', 'empty-reg.json', '--project', 'dr-ranen-rambrij');
   t('clinical-calm seed look PASSES distance check as FIRST project with an empty registry copy', x.status === 0 && /look-distinct ok/.test(out(x)) && /Registry line for 0\.6\.2/.test(out(x)) && existsSync(join(dd, 'docs/previous-looks.json')), out(x));
+  // Codex blocker: the shipped chiropractor must still PASS against the shipped registry (its own seed is its approved look), but not silently redesigned
+  x = runD('check-distinct.mjs', '--no-append');
+  t('shipped chiropractor (own seed in builds-registry.json) PASSES the default distance check', x.status === 0 && /shipped project/.test(out(x)), out(x));
+  const lkSave = readFileSync(join(dd, 'private/LOOK.json'), 'utf8'); const lkDrift = JSON.parse(lkSave); lkDrift.heroShape = 'centered-type'; lkDrift.radius = 'large'; wd2('private/LOOK.json', JSON.stringify(lkDrift));
+  x = runD('check-distinct.mjs', '--no-append');
+  t('shipped chiropractor secretly redesigned (hero + radius changed) FAILS the drift check', x.status === 1 && /drifted|mismatch/.test(out(x)), out(x));
+  wd2('private/LOOK.json', lkSave);
+  x = runD('run-skill.mjs', 'smart-website', 'look-distinct', '--id', 'look-distinct', '--exec', 'node ' + JSON.stringify(join(S, 'check-distinct.mjs')) + ' --registry empty-reg.json', '--reads', 'DESIGN.md,private/LOOK.json', '--writes', 'docs/previous-looks.json');
+  t('look-distinct receipt with a substitute --registry is refused', x.status !== 0 && /tests only/.test(out(x)), out(x));
 
   // Roofing v1 look: Fraunces + Source Sans 3, slate #192024 + terracotta #B54A28, radius 4px, split hero, editorial-warm
   const roofDesign = [
@@ -462,7 +481,7 @@ r = run('state.mjs', 'show'); t('/smart-website with no argument: state show nam
   wd2('DESIGN.md', roofDesign);
   runD('cards.mjs', 'record', '--id', 'look-roof', '--question', 'Which look?', '--options', 'Editorial Warm (Recommended) :: warm serif | Industrial Bold :: condensed dark', '--answer', 'Editorial Warm');
   runD('cards.mjs', 'look', '--archetype', 'editorial-warm', '--card', 'look-roof', '--accent-hue', '#B54A28', '--radius', '4px', '--hero-shape', 'split', '--neutral-temp', 'warm');
-  x = runD('check-distinct.mjs', '--project', 'northside-roofing-v1');
+  x = runD('check-distinct.mjs', '--project', 'northside-roofing-fresh');
   t('roofing v1 look FAILS distance check against builds-registry.json', x.status === 1 && /LOOK-DISTINCT FAIL/.test(out(x)) && /too close/.test(out(x)), out(x));
   // Even against ONLY dr-ranen-rambrij in the registry (without northside-roofing-v1), roofing v1 still fails (only 2/5 axes differ)
   const fullReg = JSON.parse(readFileSync(refFile('builds-registry.json'), 'utf8'));
@@ -473,7 +492,7 @@ r = run('state.mjs', 'show'); t('/smart-website with no argument: state show nam
   // Cheat 1: hand-edit sameFamily: true into private/LOOK.json without a card + quote
   const badLk = JSON.parse(readFileSync(join(dd, 'private/LOOK.json'), 'utf8'));
   badLk.sameFamily = true; wd2('private/LOOK.json', JSON.stringify(badLk, null, 2));
-  x = runD('check-distinct.mjs', '--project', 'northside-roofing-v1');
+  x = runD('check-distinct.mjs', '--project', 'northside-roofing-fresh');
   t('hand-edited sameFamily:true without Hadi card + quote is REFUSED', x.status === 1 && /sameFamily waiver.*invalid/.test(out(x)), out(x));
 
   // Cheat 2: lie in LOOK.json (claim condensed-caps + purple hue) while DESIGN.md still has Fraunces + terracotta
@@ -532,7 +551,7 @@ r = run('state.mjs', 'show'); t('/smart-website with no argument: state show nam
   runD('cards.mjs', 'look', '--archetype', 'electric-loud', '--card', 'look-volt', '--accent-hue', '#14B8A6', '--radius', '16px', '--hero-shape', 'full-bleed-illustration', '--neutral-temp', 'saturated');
   x = runD('run-skill.mjs', 'smart-website', 'look-distinct', '--id', 'look-distinct', '--exec', 'echo ok', '--writes', 'docs/previous-looks.json');
   t('faking look-distinct receipt with echo is refused by registry', x.status !== 0, out(x));
-  x = runD('run-skill.mjs', 'smart-website', 'look-distinct', '--id', 'look-distinct', '--exec', 'node ' + JSON.stringify(join(S, 'check-distinct.mjs')) + ' --project spark-hammer', '--reads', 'DESIGN.md,private/LOOK.json', '--writes', 'docs/previous-looks.json');
+  x = runD('run-skill.mjs', 'smart-website', 'look-distinct', '--id', 'look-distinct', '--exec', 'node ' + JSON.stringify(join(S, 'check-distinct.mjs')) + '', '--reads', 'DESIGN.md,private/LOOK.json', '--writes', 'docs/previous-looks.json');
   const regAfter = readFileSync(refFile('builds-registry.json'), 'utf8');
   t('electric-loud look PASSES via real look-distinct receipt, appends to docs/previous-looks.json, leaves skill registry untouched', x.status === 0 && regAfter === regBefore && /spark-hammer/.test(readFileSync(join(dd, 'docs/previous-looks.json'), 'utf8')), out(x));
   // A different project reusing that same electric-loud look fails against docs/previous-looks.json
@@ -627,6 +646,9 @@ r = run('state.mjs', 'show'); t('/smart-website with no argument: state show nam
   ws('RHYTHM.md', '| page | section_id | surface | note |\n| --- | --- | --- | --- |\n| home | hero | dark | open |\n| home | services | light | body |\n| home | band1 | band | divider |\n| home | footer | dark | close |\n');
   x = runS('check-cohesion.mjs', 'all');
   t('legacy five surfaces (--s-dark/light/tint/band/image) still PASS check-cohesion all', x.status === 0, out(x));
+  { const pd = join(dir, 'prose-surfaces'); mkdirSync(pd, { recursive: true }); writeFileSync(join(pd, 'DESIGN.md'), '---\nname: Prose\n---\nWe use --s-dark, --s-light, --s-tint, --s-band and --s-image somewhere in the text.\n');
+    const r = spawnSync('node', ['--input-type=module', '-e', `import('file:///' + ${JSON.stringify(join(S, 'surface-lib.mjs').replace(/\\/g, '/'))}).then(m => { const r = m.parseDesignSurfaces('DESIGN.md'); console.log('MODE=' + r.mode); })`], { cwd: pd, encoding: 'utf8' });
+    t('five legacy surface names only mentioned in prose are NOT accepted as defined surfaces', /MODE=none/.test(out(r)), out(r)); }
 
   // Dr Ranen Rambrij's real DESIGN.md (read-only copy into temp folder, original never touched)
   const rambrijReal2 = 'C:/Hadi/Clients/Dr Ranen Rambrij/dr-ranen-rambrij/DESIGN.md';
@@ -1188,6 +1210,18 @@ r = run('state.mjs', 'show'); t('/smart-website with no argument: state show nam
   t('F20 cheat: real skipped item under What we skipped and why STILL FAILS Phase 9', /What we skipped and why" is not empty/.test(out(x)), out(x));
 }
 
+// 46b. Codex blocker: an in-scope page that is missing from the build fails check-links
+{
+  const cl = join(dir, 'cl-missing'); mkdirSync(join(cl, 'dist'), { recursive: true });
+  writeFileSync(join(cl, 'SCOPE.md'), 'Scope: full\n'); writeFileSync(join(cl, 'SITEMAP.json'), JSON.stringify({ pages: [{ slug: '/' }, { slug: '/services', in_scope: true }, { slug: '/later', in_scope: false }] }));
+  writeFileSync(join(cl, 'dist/index.html'), '<a href="tel:+9715">Call</a>');
+  let x = spawnSync('node', [join(S, 'check-links.mjs')], { cwd: cl, encoding: 'utf8' });
+  t('check-links FAILS: an in-scope page (/services) is missing from the build, even when nothing links to it', x.status === 1 && /\/services is in scope/.test(out(x)), out(x));
+  mkdirSync(join(cl, 'dist/services'), { recursive: true }); writeFileSync(join(cl, 'dist/services/index.html'), '<p>ok</p>');
+  x = spawnSync('node', [join(S, 'check-links.mjs')], { cwd: cl, encoding: 'utf8' });
+  t('check-links PASSES once the in-scope page is built (an in_scope:false page need not be)', x.status === 0, out(x));
+}
+
 // 46. Finding 22 & 23: in_scope: false honoured in gate.mjs & check-links.mjs; stale pre-reopen receipts refused after pages-open
 {
   const f22 = join(dir, 'f22-pages'); mkdirSync(join(f22, 'content'), { recursive: true }); mkdirSync(join(f22, 'dist/contact'), { recursive: true }); mkdirSync(join(f22, 'private/receipts'), { recursive: true });
@@ -1368,7 +1402,7 @@ r = run('state.mjs', 'show'); t('/smart-website with no argument: state show nam
     'One card component: illustrated badge, title, 2 lines, single action.',
   ].join('\n') + '\n');
   runW('run-skill.mjs', 'impeccable', 'document', '--id', 'impeccable-document-style', '--writes', 'DESIGN.md', '--ran-by', 'gemini');
-  runW('run-skill.mjs', 'smart-website', 'look-distinct', '--id', 'look-distinct', '--exec', 'node ' + JSON.stringify(join(S, 'check-distinct.mjs')) + ' --project york-plumb', '--reads', 'DESIGN.md,private/LOOK.json', '--writes', 'docs/previous-looks.json');
+  runW('run-skill.mjs', 'smart-website', 'look-distinct', '--id', 'look-distinct', '--exec', 'node ' + JSON.stringify(join(S, 'check-distinct.mjs')), '--reads', 'DESIGN.md,private/LOOK.json', '--writes', 'docs/previous-looks.json');
   x = runW('gate.mjs', 'done', '3', '--approved', 'style-v1', '--approved-quote', 'approve style v1');
   t('F24-27 walk: gate 3 closes cleanly', x.status === 0, out(x));
 

@@ -9,7 +9,7 @@ Run every `node scripts/...` line from the project root; the scripts sit in the 
 ## What it does
 1. Measures Home with the audit script, runs detect and critique, scores the rubric with evidence, and fixes the three biggest gaps per round.
 2. Never prints findings as a report: each finding that needs a taste decision becomes its own card, in order of impact; bugs and failed checks are just fixed and logged in one line.
-3. Gate 7 closes only after `/smart-website:pass` has also run (its receipts and decisions are part of gate 7).
+3. Gate 7 closes only after `/smart-website:pass` has also run (its receipts and decisions are part of gate 7). After `/smart-website:pages` opens the site, the nine `:pass` receipts of Home are not asked for again; only the recorded `private/pass/decisions-check.json` (ok) is kept.
 
 ## The gate it opens
 `node scripts/gate.mjs done 7` after `/smart-website:pass`. Needs per round: `detect-N`, `audit-page-N`, `critique-N`, `score-N`, `check-rhythm-N`, `check-buttons-N`, `lint-tokens-N`, `check-links-N`; before the pass: `impeccable-critique-prepass`, `impeccable-detect-prepass`, `impeccable-audit-prepass`, `brief-check-prepass`.

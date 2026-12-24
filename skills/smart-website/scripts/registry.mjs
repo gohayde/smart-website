@@ -76,7 +76,12 @@ export const REGISTRY = [
   [/^checker$/, { skill: /^(smart-website|hallmark|taste)$/ }],
   [/^critique-\d+$/, { skill: 'impeccable', mode: 'handoff', extra: ranByProblem }],
   [/^rhythm$/, script('check-cohesion.mjs')],
-  [/^look-distinct$/, script('check-distinct.mjs')],
+  [/^look-distinct$/, { ...script('check-distinct.mjs'), extra: r => {
+    const c = r.execCommand || '';
+    if (/--(registry|design|look|previous|no-append|project)\b/.test(c)) return `receipt "${r.id}": the look check must run on the project's own DESIGN.md, LOOK.json and the shipped registry; --registry/--design/--look/--previous/--no-append/--project are for tests only`;
+    if (!/(^|[\\/\s"'])(\.smart-website|scripts)[\\/]+check-distinct\.mjs/.test(c)) return `receipt "${r.id}": run the installed .smart-website/check-distinct.mjs (not a copy in the project folder)`;
+    return '';
+  } }],
   [/^slots-validated$/, script('validate-slots.mjs')],
   [/^mock-images$|^assets$/, { skill: /^(smart-website|council)$/, mode: 'handoff' }],
   [/^impeccable-/, { skill: 'impeccable', mode: 'handoff', extra: impeccableProblem }],

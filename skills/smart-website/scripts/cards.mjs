@@ -21,6 +21,7 @@ const flag = (n, d) => { const i = rest.indexOf(n); return i > -1 && rest[i + 1]
 const jr = f => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 const wj = (f, o) => { mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, JSON.stringify(o, null, 2) + '\n'); };
 const die = m => { console.log('REFUSED: ' + m); process.exit(1); };
+const answerMeaning = a => { const w = String(a || '').trim().toLowerCase().replace(/^[^a-z]+/, ''); return /^(apply|yes|approve)/.test(w) ? 'apply' : /^(skip|leave|no\b|don.?t|keep)/.test(w) ? 'skip' : /^(change|adjust|different|redo)/.test(w) ? 'change' : ''; };
 if (cmd === 'record') {
   const id = flag('--id'), q = flag('--question', ''), opts = (flag('--options', '') || '').split('|').map(s => s.trim()).filter(Boolean), ans = flag('--answer'), passCmd = flag('--cmd');
   if (!id || !q) die('--id and --question are required');
@@ -35,6 +36,7 @@ if (cmd === 'record') {
     if (!existsSync(`private/pass/${passCmd}.patch`)) die(`no proposal patch private/pass/${passCmd}.patch yet; run run-impeccable.mjs before recording the card`);
     sig = passSig(passCmd);
     const prev = jr(`private/cards/${id}.json`);
+    if (prev && prev.answer && (prev.passSig !== sig || prev.cmd !== passCmd)) die(`card ${id} is already answered for another ${prev.cmd || 'proposal'}/patch; an answered card is never re-bound. Use a new card id for this patch`);
     if (prev && !prev.answer && prev.passSig && prev.passSig !== sig) die(`card ${id} was shown for an older ${passCmd} patch or pictures; ask a new card for this patch`);
   }
   wj(`private/cards/${id}.json`, { id, question: q, options: opts, answer: ans || null, quote: flag('--quote') || undefined, ...(passCmd ? { cmd: passCmd, passSig: sig } : {}), at: new Date().toISOString() });
@@ -72,6 +74,7 @@ if (cmd === 'record') {
   if (cf.cmd && cf.cmd !== c) die(`card ${card} was recorded for ${cf.cmd}, not ${c}`);
   const curSig = passSig(c);
   if (cf.passSig !== curSig) die(`card ${card} was shown for a different ${c} patch or pictures (card sig ${cf.passSig.slice(0, 12)}, current ${curSig.slice(0, 12)}); ask a new card for this patch`);
+  const said = answerMeaning(cf.answer); if (said !== d) die(`card ${card} was answered "${cf.answer}" (${said || 'not clearly apply, skip or change'}), so the decision cannot be "${d}". Start the answer button with Apply, Skip or Change`);
   const f = 'private/pass/decisions.json'; const o = jr(f) || {};
   for (const [k, v] of Object.entries(o)) if (k !== c && v.card === card) die(`card ${card} already answered ${k}: one card per proposal`);
   o[c] = { decision: d, card, sig: curSig, at: new Date().toISOString() }; wj(f, o); console.log(`pass decision: ${c} = ${d}`);
@@ -86,6 +89,7 @@ if (cmd === 'record') {
     else {
       const cf = jr(`private/cards/${o[c].card}.json`);
       if (!cf) bad.push(`${c}: card ${o[c].card} is missing`);
+      else if (!cf.answer || answerMeaning(cf.answer) !== o[c].decision) bad.push(`${c}: card ${o[c].card} answer "${cf.answer || ''}" does not match the logged decision ${o[c].decision}`);
       else if (!cf.passSig || cf.passSig !== curSig || (cf.cmd && cf.cmd !== c)) bad.push(`${c}: card ${o[c].card} is not bound to the current ${c} patch and pictures`);
     }
     if (!existsSync(`private/pass/${c}.patch`)) bad.push(`${c}: private/pass/${c}.patch is missing`);
@@ -121,7 +125,7 @@ if (cmd === 'record') {
     const sfCf = sfCard ? jr(`private/cards/${sfCard}.json`) : null;
     const sfQuote = (flag('--quote') || (sfCf && sfCf.quote) || '').trim();
     if (!sfReason) die('--same-family needs --same-family-reason "<why>"');
-    if (!sfCf || !sfCf.answer || /^(no|skip|cancel)/i.test(sfCf.answer)) die(`--same-family needs an answered approval card private/cards/${sfCard || '<id>'}.json`);
+    if (!sfCf || !sfCf.answer || /^(no|skip|cancel|switch|change|different|new|hold|wait)/i.test(sfCf.answer)) die(`--same-family needs an answered approval card private/cards/${sfCard || '<id>'}.json`);
     if (!sfQuote || /\b(hold|pause|don.t do anything|not yet)\b/i.test(sfQuote)) die('--same-family needs Hadi\'s recorded --quote "<his words>" (not a hold)');
     sameFamilyFields = { sameFamily: true, sameFamilyCard: sfCard, sameFamilyReason: sfReason, sameFamilyQuote: sfQuote };
   }

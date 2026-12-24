@@ -83,14 +83,15 @@ const normCss = s => normAssetPath(String(s || '').replace(/\/\*[\s\S]*?\*\//g, 
 
 // Read built HTML and CSS files directly from the throwaway build folder and produce normalized snapshots for text, attributes and CSS.
 function snapshotBuiltDir(root) {
-  const htmlTexts = [], htmlAttrs = [], cssFiles = [], inlineStyles = [];
-  if (!existsSync(root)) return { htmlText: '', htmlAttrs: '', css: '' };
+  const htmlTexts = [], htmlAttrs = [], cssFiles = [], inlineStyles = [], scripts = [];
+  if (!existsSync(root)) return { htmlText: '', htmlAttrs: '', css: '', js: '' };
   const walk = (d, rel) => {
     for (const f of readdirSync(d).sort()) {
       if (f === 'node_modules' || f === '.git') continue;
       const p = join(d, f), r = rel ? rel + '/' + f : f;
       if (statSync(p).isDirectory()) { walk(p, r); continue; }
       const ext = extname(f).toLowerCase();
+      if (ext === '.js' || ext === '.mjs') { scripts.push(normAssetPath(r) + ':' + normWs(readFileSync(p, 'utf8'))); continue; }
       if (ext === '.css') {
         cssFiles.push(normAssetPath(r) + ':' + normCss(readFileSync(p, 'utf8')));
       } else if (ext === '.html' || ext === '.htm') {
@@ -99,6 +100,7 @@ function snapshotBuiltDir(root) {
         for (const m of raw.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) {
           inlineStyles.push(`${r}#style${si++}:${normCss(m[1])}`);
         }
+        { let sj = 0; for (const m of raw.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) scripts.push(`${r}#script${sj++}:${normWs(m[1])}`); }
         const noScriptStyle = raw.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ');
         const pageAttrs = [];
         let ti = 0;
@@ -107,7 +109,7 @@ function snapshotBuiltDir(root) {
           const sm = attrStr.match(/\bstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
           if (sm) inlineStyles.push(`${r}#inline${ti++}:${normCss(sm[1] ?? sm[2] ?? '')}`);
           const hits = [];
-          for (const am of attrStr.matchAll(/\b(href|alt|title|aria-[a-z0-9-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)) {
+          for (const am of attrStr.matchAll(/\b(href|alt|title|aria-[a-z0-9-]+|action|method|formaction|formmethod|target|rel|type|name|required|disabled|role|for|autocomplete|pattern|minlength|maxlength|inputmode|on[a-z]+|data-[a-z0-9-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)) {
             const k = am[1].toLowerCase();
             let v = normWs(am[2] ?? am[3] ?? am[4] ?? '');
             if (k === 'href' && tag === 'link') v = normAssetPath(v);
@@ -124,6 +126,7 @@ function snapshotBuiltDir(root) {
   return {
     htmlText: JSON.stringify(htmlTexts),
     htmlAttrs: JSON.stringify(htmlAttrs),
+    js: JSON.stringify(scripts.sort()),
     css: JSON.stringify([...cssFiles.sort(), ...inlineStyles.sort()]),
   };
 }
@@ -175,7 +178,7 @@ async function shoot(tag) {
         const hit = [];
         for (const a of el.attributes) {
           const n = a.name.toLowerCase();
-          if (n === 'href' || n === 'alt' || n === 'title' || n.startsWith('aria-')) hit.push([n, ws(a.value)]);
+          if (n === 'href' || n === 'alt' || n === 'title' || n.startsWith('aria-') || /^(action|method|formaction|formmethod|target|rel|type|name|required|disabled|role|for|autocomplete|pattern|minlength|maxlength|inputmode)$/.test(n) || n.startsWith('on') || n.startsWith('data-')) hit.push([n, ws(a.value)]);
         }
         if (hit.length) { hit.sort((x, y) => x[0].localeCompare(y[0])); attrs.push([tg, hit]); }
       }
@@ -208,7 +211,7 @@ try {
   afterPics = afterShot ? afterShot.pics : (() => { for (const [w, suf] of [[1440, ''], [390, '-390']]) writeFileSync(`private/pass/${cmd}-after${suf}.png`, readFileSync(beforePics[w === 1440 ? 0 : 1])); return [`private/pass/${cmd}-after.png`, `private/pass/${cmd}-after-390.png`]; })();
   const samePics = buildOk && beforePics.every((f, i) => sha(f) === sha(afterPics[i]));
   const textChanged = buildOk && (beforeShot.doms.some((d0, i) => d0.innerText !== afterShot.doms[i].innerText) || beforeSnap.htmlText !== afterSnap.htmlText);
-  const attrsChanged = buildOk && (beforeShot.doms.some((d0, i) => JSON.stringify(d0.attrs) !== JSON.stringify(afterShot.doms[i].attrs)) || beforeSnap.htmlAttrs !== afterSnap.htmlAttrs);
+  const attrsChanged = buildOk && (beforeShot.doms.some((d0, i) => JSON.stringify(d0.attrs) !== JSON.stringify(afterShot.doms[i].attrs)) || beforeSnap.htmlAttrs !== afterSnap.htmlAttrs || beforeSnap.js !== afterSnap.js);
   const cssChanged = buildOk && (beforeSnap.css !== afterSnap.css);
   const touchesContent = names.some(n => /^content\//.test(n)) || patchTouchesWords(patch) || textChanged;
   const nothing = names.length === 0;
