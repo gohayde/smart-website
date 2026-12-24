@@ -124,7 +124,10 @@ const prevEntries = loadEntries(prevRaw)
 // A project that already shipped before this check existed has its own entry in the skill registry (e.g. the chiropractor).
 // Its approved look is grandfathered: it must still MATCH its own entry (no silent redesign, at most 1 of 5 axes drifted),
 // and it is not compared against builds that were made after it.
-const ownSeed = regEntries.find(e => e.project && e.project === current.project);
+const seedCandidate = regEntries.find(e => e.project && e.project === current.project);
+// The exception is bound to the recorded identity: the same display font and accent colour as the shipped entry, not just the same name.
+const sameId = e => e && String(e.displayFont || '').toLowerCase() === String(current.displayFont || '').toLowerCase() && String(e.accentHex || '').toLowerCase() === String(current.accentHex || '').toLowerCase();
+const ownSeed = sameId(seedCandidate) ? seedCandidate : undefined;
 const allEarlier = ownSeed ? [...prevEntries] : [...regEntries, ...prevEntries];
 
 function compareAxes(a, b) {
@@ -174,7 +177,7 @@ if (tooClose.length) {
     const reason = (look.sameFamilyReason || '').trim();
     const cardProblems = [];
     if (!reason) cardProblems.push('missing sameFamilyReason');
-    if (!card || !card.answer || /^(no|skip|cancel|switch|change|different|new|hold|wait)/i.test(card.answer)) cardProblems.push(`no answered approval card private/cards/${cardId || '<id>'}.json`);
+    if (!card || !card.answer || !/^(keep|same|sibling|yes|approve)/i.test(card.answer)) cardProblems.push(`no answered approval card private/cards/${cardId || '<id>'}.json`);
     if (!quote || /\b(hold|pause|don.t do anything|not yet)\b/i.test(quote)) cardProblems.push('missing Hadi\'s recorded quote (or quote is a hold)');
     if (cardProblems.length) {
       console.log('LOOK-DISTINCT FAIL\n- ' + tooClose.map(x => x.summary).join('\n- ') + `\n- sameFamily waiver in ${lookPath} is invalid (${cardProblems.join('; ')}). Record it properly: node scripts/cards.mjs same-family --card <id> --reason "<why>" --quote "<his words>"`);

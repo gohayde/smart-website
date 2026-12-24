@@ -198,7 +198,8 @@ export function parseDesignSurfaces(designInput = 'DESIGN.md') {
 
   // Check if all 5 legacy surface names appear in DESIGN.md (either in tokens: or prose)
   // Prose mentions do not count: each legacy name needs a real definition (`--s-dark: #112233`), or it is not a surface.
-  const legacyDefs = {}; for (const n of LEGACY_FIVE) { const m = txt.match(new RegExp(`--s-${n}\\s*:\\s*([^;\\n]*[^;\\s\\n][^;\\n]*)`)); if (m && /(#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(|oklch\(|var\(|[a-z]{3,})/.test(m[1])) legacyDefs[n] = m[1].trim().replace(/["',]+$/, ''); }
+  const isColorVal = v => /^\s*["']?\s*(#[0-9a-fA-F]{3,8}|rgba?\(|hsla?\(|oklch\(|oklab\(|color-mix\(|var\(--)/.test(String(v || ''));
+  const legacyDefs = {}; for (const n of LEGACY_FIVE) { const m = txt.match(new RegExp(`--s-${n}\\s*:\\s*([^;\\n]+)`)); if (m && isColorVal(m[1])) legacyDefs[n] = m[1].trim().replace(/["',]+$/, ''); }
   const hasAllLegacyFive = LEGACY_FIVE.every(n => legacyDefs[n]);
   if (hasAllLegacyFive && surfaces.size === 0) {
     for (const n of LEGACY_FIVE) addSurf(n).bg = legacyDefs[n];
@@ -217,7 +218,7 @@ export function parseDesignSurfaces(designInput = 'DESIGN.md') {
   if (Object.keys(rawTokens).length > 0 || surfaces.size > 0) {
     // Determine whether this is the legacy 5-surface pattern (without requiring -muted or default-surface)
     const names = [...surfaces.keys()];
-    const hasLegacyFiveBases = LEGACY_FIVE.every(n => surfaces.has(n));
+    const hasLegacyFiveBases = LEGACY_FIVE.every(n => surfaces.has(n) && isColorVal(surfaces.get(n).bg));
     const missingAnySubOrDefault = !defaultSurface || names.some(n => {
       const s = surfaces.get(n);
       return !s.bg || SURFACE_SUBS.some(sub => !s[sub]);

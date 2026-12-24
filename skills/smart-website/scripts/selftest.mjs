@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Self test for the gates (run it after any change to scripts/: `node scripts/selftest.mjs`). Builds a throwaway project in a temp folder and
 // tries to cheat every door. Every cheat must fail; the honest path must pass. Exit 1 if any expectation is wrong.
-import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, existsSync, rmSync, chmodSync, readdirSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, existsSync, rmSync, chmodSync, readdirSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -161,7 +161,19 @@ r = run('cards.mjs', 'check-pass'); t('check-pass PASSES once every proposal has
 r = run('cards.mjs', 'decision', '--cmd', 'typeset', '--decision', 'skip', '--card', 'dec-typeset'); t('Codex blocker: a card answered "Apply it" cannot be logged as skip (the decision must follow the answer)', r.status !== 0 && /cannot be "skip"/.test(out(r)), out(r));
 card('dec-skip-x', 'colorize: apply it?', 'Apply it (Recommended) :: change lands | Skip it :: nothing changes', 'Skip it');
 w('private/pass/typeset.patch', 'diff --git a b\nnewer typeset proposal\n'); r = run('cards.mjs', 'record', '--id', 'dec-typeset', '--cmd', 'typeset', '--question', 'typeset: apply it?', '--options', 'Apply it (Recommended) :: change lands | Skip it :: nothing changes', '--answer', 'Apply it'); t('Codex blocker: an answered pass card cannot be re-bound to a newer patch', r.status !== 0 && /never re-bound/.test(out(r)), out(r)); w('private/pass/typeset.patch', 'diff --git a b\n');
-
+r = run('cards.mjs', 'record', '--id', 'dec-typeset', '--question', 'typeset: apply it?', '--options', 'Apply it (Recommended) :: change lands | Skip it :: nothing changes', '--answer', 'Apply it'); t('Codex blocker: re-recording an answered pass card without --cmd (dropping the patch binding) is refused', r.status !== 0 && /already answered/.test(out(r)), out(r));
+r = run('cards.mjs', 'record', '--id', 'dec-typeset', '--cmd', 'typeset', '--question', 'typeset: apply it?', '--options', 'Apply it (Recommended) :: change lands | Skip it :: nothing changes', '--answer', 'Skip it'); t('Codex blocker: replacing an answered Apply with Skip on the same card and patch is refused', r.status !== 0 && /already answered/.test(out(r)), out(r));
+{ const ap = join(dir, 'apply-fix'); mkdirSync(join(ap, 'private/pass'), { recursive: true }); mkdirSync(join(ap, 'src'), { recursive: true });
+  const runA = (sc, ...a) => spawnSync('node', [join(S, sc), ...a], { cwd: ap, encoding: 'utf8' });
+  writeFileSync(join(ap, 'src/a.css'), 'a{color:red}\n'); writeFileSync(join(ap, 'private/pass/typeset.patch'), 'diff --git a/src/a.css b/src/a.css\n--- a/src/a.css\n+++ b/src/a.css\n@@ -1 +1 @@\n-a{color:red}\n+a{color:blue}\n');
+  let xa = runA('cards.mjs', 'apply', '--cmd', 'typeset'); t('Codex blocker: cards.mjs apply refuses a patch that has no recorded apply decision', xa.status !== 0 && /no recorded decision/.test(out(xa)), out(xa));
+  runA('cards.mjs', 'record', '--id', 'ap-typeset', '--cmd', 'typeset', '--question', 'typeset: apply it?', '--options', 'Apply it (Recommended) :: change lands | Skip it :: nothing changes', '--answer', 'Apply it', '--quote', 'yes do it');
+  runA('cards.mjs', 'decision', '--cmd', 'typeset', '--decision', 'apply', '--card', 'ap-typeset');
+  xa = runA('cards.mjs', 'apply', '--cmd', 'typeset'); const apj = existsSync(join(ap, 'private/pass/applied.json')) ? JSON.parse(readFileSync(join(ap, 'private/pass/applied.json'), 'utf8')) : null;
+  t('Codex blocker: an approved pass patch is applied by cards.mjs apply and its file hash is recorded as a writer', xa.status === 0 && /color:blue/.test(readFileSync(join(ap, 'src/a.css'), 'utf8')) && apj && apj.applied[0].files[0].path === 'src/a.css' && /^[0-9a-f]{64}$/.test(apj.applied[0].files[0].sha256), out(xa)); }
+{ const sf = join(dir, 'sf-answer'); mkdirSync(join(sf, 'private/cards'), { recursive: true }); const runS = (sc, ...a) => spawnSync('node', [join(S, sc), ...a], { cwd: sf, encoding: 'utf8' });
+  runS('cards.mjs', 'record', '--id', 'sf-x', '--question', 'Keep sibling look?', '--options', 'Keep as sibling site (Recommended) :: same brand | Switch direction :: new look', '--answer', 'Switch direction', '--quote', 'switch it');
+  const xs = runS('cards.mjs', 'same-family', '--card', 'sf-x', '--reason', 'testing'); t('Codex blocker: a "Switch direction" answer cannot become a same-family waiver', xs.status !== 0, out(xs)); }
 // 14. brief check: padel and open Sundays in a page the brief does not support
 w('content/site.json', '{}');
 w('docs/CLIENT-BRIEF.md', '### Q: Hours?\nMon-Fri 9am-6pm, Saturday 10am-2pm. Closed Sunday.\n### Q: Fees?\nFirst visit AED 650. Sessions last 45 minutes.\n### Q: Sports?\nI treat runners and footballers. Phone +971 56 132 6973.\n');
@@ -444,7 +456,15 @@ r = run('state.mjs', 'show'); t('/smart-website with no argument: state show nam
   t('shipped chiropractor secretly redesigned (hero + radius changed) FAILS the drift check', x.status === 1 && /drifted|mismatch/.test(out(x)), out(x));
   wd2('private/LOOK.json', lkSave);
   x = runD('run-skill.mjs', 'smart-website', 'look-distinct', '--id', 'look-distinct', '--exec', 'node ' + JSON.stringify(join(S, 'check-distinct.mjs')) + ' --registry empty-reg.json', '--reads', 'DESIGN.md,private/LOOK.json', '--writes', 'docs/previous-looks.json');
-  t('look-distinct receipt with a substitute --registry is refused', x.status !== 0 && /tests only/.test(out(x)), out(x));
+  t('look-distinct receipt with a substitute --registry is refused', x.status !== 0 && /no arguments|tests only/.test(out(x)), out(x));
+  mkdirSync(join(dd, 'scripts'), { recursive: true }); copyFileSync(join(S, 'check-distinct.mjs'), join(dd, 'scripts/check-distinct.mjs'));
+  x = runD('run-skill.mjs', 'smart-website', 'look-distinct', '--id', 'look-distinct', '--exec', 'node scripts/check-distinct.mjs', '--reads', 'DESIGN.md,private/LOOK.json', '--writes', 'docs/previous-looks.json');
+  t('Codex blocker: look-distinct run through a copy of the checker in the project (not the installed one) never yields a receipt', x.status !== 0, out(x));
+  { const lkS = readFileSync(join(dd, 'private/LOOK.json'), 'utf8'); const dsS = readFileSync(join(dd, 'DESIGN.md'), 'utf8');
+    wd2('DESIGN.md', dsS.replace(/Instrument Serif/g, 'Bricolage Grotesque').replace(/#C8432A/gi, '#2255DD')); const lk2 = JSON.parse(lkS); lk2.displayFontClass = 'grotesque'; lk2.accentHue = 225; lk2.accentHex = '#2255DD'; wd2('private/LOOK.json', JSON.stringify(lk2));
+    x = runD('check-distinct.mjs', '--no-append');
+    t('Codex blocker: a new project that only borrows the shipped name is not grandfathered (needs the shipped fonts and accent)', !/shipped project/.test(out(x)), out(x));
+    wd2('DESIGN.md', dsS); wd2('private/LOOK.json', lkS); }
 
   // Roofing v1 look: Fraunces + Source Sans 3, slate #192024 + terracotta #B54A28, radius 4px, split hero, editorial-warm
   const roofDesign = [
@@ -648,7 +668,13 @@ r = run('state.mjs', 'show'); t('/smart-website with no argument: state show nam
   t('legacy five surfaces (--s-dark/light/tint/band/image) still PASS check-cohesion all', x.status === 0, out(x));
   { const pd = join(dir, 'prose-surfaces'); mkdirSync(pd, { recursive: true }); writeFileSync(join(pd, 'DESIGN.md'), '---\nname: Prose\n---\nWe use --s-dark, --s-light, --s-tint, --s-band and --s-image somewhere in the text.\n');
     const r = spawnSync('node', ['--input-type=module', '-e', `import('file:///' + ${JSON.stringify(join(S, 'surface-lib.mjs').replace(/\\/g, '/'))}).then(m => { const r = m.parseDesignSurfaces('DESIGN.md'); console.log('MODE=' + r.mode); })`], { cwd: pd, encoding: 'utf8' });
-    t('five legacy surface names only mentioned in prose are NOT accepted as defined surfaces', /MODE=none/.test(out(r)), out(r)); }
+    t('five legacy surface names only mentioned in prose are NOT accepted as defined surfaces', /MODE=none/.test(out(r)), out(r));
+    writeFileSync(join(pd, 'DESIGN.md'), '---\nname: Prose2\n---\nPlanned: --s-dark: planned for later, --s-light: tbd, --s-tint: soon, --s-band: maybe, --s-image: no.\n');
+    const r2 = spawnSync('node', ['--input-type=module', '-e', `import('file:///' + ${JSON.stringify(join(S, 'surface-lib.mjs').replace(/\\/g, '/'))}).then(m => { const r = m.parseDesignSurfaces('DESIGN.md'); console.log('MODE=' + r.mode); })`], { cwd: pd, encoding: 'utf8' });
+    t('Codex blocker: "--s-dark: planned for later" style prose is NOT a legacy surface definition', /MODE=none/.test(out(r2)), out(r2));
+    writeFileSync(join(pd, 'DESIGN.md'), '---\nname: Subs\ntokens:\n  --s-dark-text: "#fff"\n  --s-light-text: "#111"\n  --s-tint-text: "#111"\n  --s-band-text: "#111"\n  --s-image-text: "#fff"\n---\n');
+    const r3 = spawnSync('node', ['--input-type=module', '-e', `import('file:///' + ${JSON.stringify(join(S, 'surface-lib.mjs').replace(/\\/g, '/'))}).then(m => { const r = m.parseDesignSurfaces('DESIGN.md'); console.log('MODE=' + r.mode + ' PROBLEMS=' + r.problems.length); })`], { cwd: pd, encoding: 'utf8' });
+    t('Codex blocker: five legacy sub-tokens without base colours do not qualify as legacy-five', !/MODE=legacy-five/.test(out(r3)), out(r3)); }
 
   // Dr Ranen Rambrij's real DESIGN.md (read-only copy into temp folder, original never touched)
   const rambrijReal2 = 'C:/Hadi/Clients/Dr Ranen Rambrij/dr-ranen-rambrij/DESIGN.md';
@@ -1641,6 +1667,8 @@ r = run('state.mjs', 'show'); t('/smart-website with no argument: state show nam
     x = runW('gate.mjs', 'guard', 'build');
     t('F25 cheat A: hand-editing content/home.json after reopen FAILS guard build', x.status === 1 && /content\/home\.json/.test(out(x)), out(x));
     ww('content/home.json', cleanHomeJson);
+    { const dcPath = join(w3, 'private/pass/decisions-check.json'); const dcSave = readFileSync(dcPath, 'utf8'); writeFileSync(dcPath, JSON.stringify({ ok: true, decisions: { forged: 'apply' } }));
+      x = runW('gate.mjs', 'done', '6'); t('Codex blocker: a hand-written decisions-check.json (ok:true) after Home gate 7 no longer counts as Home pass proof', /pass proof is not valid|changed after Home gate 7/.test(out(x)), out(x)); writeFileSync(dcPath, dcSave); }
 
     // Finding 25 anti-cheat B: hand-edit src/pages/index.astro (a HOME_KEEP output never touched by reopened Phase 6) -> done 6 MUST FAIL
     const cleanHomeAstro = readFileSync(join(w3, 'src/pages/index.astro'), 'utf8');

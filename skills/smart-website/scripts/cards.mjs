@@ -3,6 +3,7 @@
 // and answered, and refuses a card that breaks the card rules (one question, 2 to 4 options, my pick first and marked, a consequence line each).
 //   node cards.mjs record --id <id> --question "<one question?>" --options "Label :: consequence | Label :: consequence" [--cmd <passcmd>] [--answer "<label>"] [--quote "<his words>"]
 //   node cards.mjs fallback --runner codex|claude [--quote "<his words>"]     the ONE Gemini-fallback decision of :setup (needs card id gemini-fallback)
+//   node cards.mjs apply --cmd <name>   applies an approved :pass patch and records the file hashes (the gate accepts those as a recorded writer)
 //   node cards.mjs look --archetype <id> --card <id> [--accent-hue <hex|deg|name>] [--radius <0|small|large|pill|px>] [--hero-shape <shape>] [--neutral-temp <temp>] [--display-class <class>] [--same-family --same-family-card <id> --same-family-reason "<why>" --quote "<his words>"]
 //   node cards.mjs same-family --card <id> --reason "<why>" [--quote "<his words>"]  records Hadi's sibling-site waiver on private/LOOK.json
 //   node cards.mjs decision --cmd typeset --decision apply|skip|change --card <id>   one decision per :pass proposal (needs the card bound to the current passSig)
@@ -12,6 +13,7 @@
 import { existsSync, readFileSync, writeFileSync, mkdirSync, appendFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { PASS_ORDER } from './registry.mjs';
 import { loadLooks, hueFromInput, normalizeRadiusStep } from './surface-lib.mjs';
 // A card and its decision belong to ONE patch and its pictures: a re-run that produces a different patch or pictures needs a new card and answer.
@@ -30,6 +32,9 @@ if (cmd === 'record') {
   if (!/\(recommended\)/i.test(opts[0])) die('my pick goes first and is marked "(recommended)"');
   if (opts.some(o => !/::\s*\S/.test(o))) die('every option needs one line of consequence: "Label :: what happens"');
   if (ans) { const labels = opts.map(o => o.split('::')[0].replace(/\(recommended\)/i, '').trim().toLowerCase()); if (!labels.includes(ans.trim().toLowerCase().replace(/\(recommended\)/i, '').trim())) die(`answer "${ans}" is not one of the options (${labels.join(', ')})`); }
+  { const pv = jr(`private/cards/${id}.json`);
+    if (pv && pv.answer && (pv.cmd || passCmd)) { const same = pv.question === q && JSON.stringify(pv.options) === JSON.stringify(opts) && pv.answer === ans && (pv.cmd || undefined) === (passCmd || undefined); if (!same) die(`card ${id} is already answered; an answered card is never re-bound or rewritten (use a new card id for a new question, answer or patch)`); }
+    else if (pv && pv.cmd && !passCmd) die(`card ${id} was shown for the ${pv.cmd} patch; its --cmd binding cannot be dropped`); }
   let sig;
   if (passCmd) {
     if (!PASS_ORDER.includes(passCmd)) die(`--cmd must be one of ${PASS_ORDER.join(', ')}`);
@@ -97,6 +102,18 @@ if (cmd === 'record') {
   if (bad.length) { console.log('PASS DECISIONS FAIL\n- ' + bad.join('\n- ')); process.exit(1); }
   wj('private/pass/decisions-check.json', { ok: true, decisions: Object.fromEntries(PASS_ORDER.map(c => [c, o[c].decision])), at: new Date().toISOString() });
   console.log('pass decisions ok: ' + PASS_ORDER.map(c => `${c}=${o[c].decision}`).join(', '));
+} else if (cmd === 'apply') {
+  // Apply a :pass patch Hadi approved, and record the resulting file hashes so the gate knows who wrote them (a hand edit afterwards still fails).
+  const c = flag('--cmd'); if (!PASS_ORDER.includes(c)) die(`--cmd must be one of ${PASS_ORDER.join(', ')}`);
+  const dd = (jr('private/pass/decisions.json') || {})[c]; if (!dd || dd.decision !== 'apply') die(`no recorded decision "apply" for ${c} (cards.mjs decision first)`);
+  if (dd.sig !== passSig(c)) die(`the ${c} patch or pictures changed since the decision; ask a new card`);
+  if (!dd.auto) { const cf = jr(`private/cards/${dd.card}.json`); if (!cf || !cf.answer || answerMeaning(cf.answer) !== 'apply' || cf.passSig !== dd.sig) die(`card ${dd.card} does not authorise applying ${c}`); }
+  const patch = `private/pass/${c}.patch`; if (!existsSync(patch)) die(`${patch} is missing`);
+  const names = [...new Set([...readFileSync(patch, 'utf8').matchAll(/^\+\+\+ b\/(.+)$/gm)].map(m => m[1].trim()))];
+  const r = spawnSync('git', ['apply', patch], { encoding: 'utf8' }); if (r.status !== 0) die(`git apply failed: ${(r.stderr || r.stdout || '').trim().split('\n')[0]}`);
+  const f = 'private/pass/applied.json'; const o = jr(f) || { applied: [] };
+  o.applied.push({ cmd: c, card: dd.card || null, sig: dd.sig, at: new Date().toISOString(), files: names.filter(n => existsSync(n)).map(n => ({ path: n, sha256: createHash('sha256').update(readFileSync(n)).digest('hex') })) }); wj(f, o);
+  console.log(`applied ${c}: ${names.length} file(s) recorded in private/pass/applied.json`);
 } else if (cmd === 'look') {
   const archId = flag('--archetype'), cardId = flag('--card', 'look');
   if (!archId) die('--archetype <id> is required (see references/looks.json)');
@@ -125,7 +142,7 @@ if (cmd === 'record') {
     const sfCf = sfCard ? jr(`private/cards/${sfCard}.json`) : null;
     const sfQuote = (flag('--quote') || (sfCf && sfCf.quote) || '').trim();
     if (!sfReason) die('--same-family needs --same-family-reason "<why>"');
-    if (!sfCf || !sfCf.answer || /^(no|skip|cancel|switch|change|different|new|hold|wait)/i.test(sfCf.answer)) die(`--same-family needs an answered approval card private/cards/${sfCard || '<id>'}.json`);
+    if (!sfCf || !sfCf.answer || !/^(keep|same|sibling|yes|approve)/i.test(sfCf.answer)) die(`--same-family needs an answered approval card private/cards/${sfCard || '<id>'}.json`);
     if (!sfQuote || /\b(hold|pause|don.t do anything|not yet)\b/i.test(sfQuote)) die('--same-family needs Hadi\'s recorded --quote "<his words>" (not a hold)');
     sameFamilyFields = { sameFamily: true, sameFamilyCard: sfCard, sameFamilyReason: sfReason, sameFamilyQuote: sfQuote };
   }
@@ -147,7 +164,7 @@ if (cmd === 'record') {
   if (!lk || !lk.id) die('private/LOOK.json is missing; record the look archetype first with cards.mjs look');
   if (!reason) die('--reason "<why the client wants a sibling look>" is required');
   const cf = cardId ? jr(`private/cards/${cardId}.json`) : null;
-  if (!cf || !cf.answer || /^(no|skip|cancel)/i.test(cf.answer)) die(`no answered approval card private/cards/${cardId || '<id>'}.json`);
+  if (!cf || !cf.answer || !/^(keep|same|sibling|yes|approve)/i.test(cf.answer)) die(`no answered approval card private/cards/${cardId || '<id>'}.json`);
   const quote = (flag('--quote') || cf.quote || '').trim();
   if (!quote || /\b(hold|pause|don.t do anything|not yet)\b/i.test(quote)) die('same-family needs Hadi\'s recorded --quote "<his words>" (and not a hold)');
   lk.sameFamily = true; lk.sameFamilyCard = cardId; lk.sameFamilyReason = reason; lk.sameFamilyQuote = quote; lk.sameFamilyAt = new Date().toISOString();

@@ -53,6 +53,9 @@ const pagesOpened = () => !homeFirst() && readLog().some(e => e.event === 'pages
 const inScope = pgs => homeFirst() ? pgs.filter(p => !p.slug || /^\/?(home)?\/?$/.test(p.slug)) : pgs.filter(p => p.in_scope !== false);
 const pages = () => { const sm = json('SITEMAP.json'); return sm && Array.isArray(sm.pages) && inScope(sm.pages).length ? inScope(sm.pages).map(p => ((p.slug || 'home').replace(/^\/|\/$/g, '') || 'home').replace(/\//g, '-')) : ['home']; };
 const lastRound = () => lastNum('private', /^score-\d+\.md$/);
+// Home's pass proof: the digest of the decisions and the check file, logged when gate 7 closed for Home. Editing decisions-check.json to ok:true afterwards does not match it.
+const passDigest = () => createHash('sha256').update((ex('private/pass/decisions-check.json') ? readFileSync('private/pass/decisions-check.json') : '') + '|' + (ex('private/pass/decisions.json') ? readFileSync('private/pass/decisions.json') : '')).digest('hex');
+const passProofProblem = () => { const dc = json('private/pass/decisions-check.json'); if (!dc || dc.ok !== true) return 'private/pass/decisions-check.json is missing or not ok: true'; const d7 = readLog().filter(e => e.event === 'done' && e.phase === 7 && e.passDigest).pop(); if (!d7) return 'gate 7 was not logged done with a pass digest (close Home gate 7 with this version of the gate)'; if (d7.passDigest !== passDigest()) return 'private/pass/decisions.json or decisions-check.json changed after Home gate 7 closed'; return ''; };
 // Receipt ids each phase needs (ids are set by --id when the receipt is made).
 // Shape once per distinct layout, not once per page (v0.5.0): pages that share a layout family list it in SITEMAP.json as "layout"; no layout means one family per page.
 const layoutShapes = () => { const sm = json('SITEMAP.json'); if (!sm || !Array.isArray(sm.pages)) return ['impeccable-shape-home']; const sc = inScope(sm.pages); if (!sc.length) return ['impeccable-shape-home']; const fam = new Set(sc.map(p => ((p.layout || p.slug || 'home') + '').replace(/^\/|\/$/g, '').replace(/\//g, '-') || 'home')); return [...fam].map(f => `impeccable-shape-${f}`); };
@@ -82,7 +85,9 @@ const laterWriterById = (filePath, afterSeq, curHash, idRe) => {
   const norm = normPath(filePath);
   return receipts().some(r => r.status === 'ok' && !registryProblem(r) && idRe.test(r.id) && r.seq > afterSeq && (r.writes || []).some(w => normPath(w.path) === norm && w.sha256 === curHash));
 };
-const laterDeclaredWriterMatches = (filePath, afterSeq, curHash) => laterWriterById(filePath, afterSeq, curHash, LATER_WRITER_ID);
+// A :pass patch Hadi approved and that `cards.mjs apply --cmd <name>` applied is a recorded writer: apply.json keeps each touched file's sha256 right after the apply, so a hand edit made afterwards still fails.
+const approvedPatchWriter = (filePath, curHash) => { const ap = json('private/pass/applied.json'); const norm = normPath(filePath); return !!(ap && Array.isArray(ap.applied) && ap.applied.some(e => (e.files || []).some(f => normPath(f.path) === norm && f.sha256 === curHash))); };
+const laterDeclaredWriterMatches = (filePath, afterSeq, curHash) => laterWriterById(filePath, afterSeq, curHash, LATER_WRITER_ID) || approvedPatchWriter(filePath, curHash);
 // Commit of Home's approved Phase 9 export before pages-open: allows files changed by approved Home :pass patches
 // (which apply via git apply without a per-file write receipt) while still refusing any post-Home hand-edit.
 const homeExportCommit = beforeAt => {
@@ -105,8 +110,10 @@ const lastReopen = n => {
   const at = e && e.at ? Date.parse(e.at) : 0;
   return Number.isFinite(at) && at > 0 ? { at, note: e.note || '' } : null;
 };
-const HOME_KEEP = new Set(['impeccable-shape-home', 'impeccable-design-home', 'impeccable-extract-home']);
-const isKeepHome = (n, id, reopen) => n === 6 && !!reopen && reopen.note === 'pages-open' && HOME_KEEP.has(id);
+// Home's own layout shape id: the layout family of the page whose slug is "/" or "home" (not always "home").
+const homeShapeId = () => { const sm = json('SITEMAP.json'); const hp = sm && Array.isArray(sm.pages) ? sm.pages.find(p => !p.slug || /^\/?(home)?\/?$/.test(p.slug)) : null; const f = hp ? (((hp.layout || hp.slug || 'home') + '').replace(/^\/|\/$/g, '').replace(/\//g, '-') || 'home') : 'home'; return `impeccable-shape-${f}`; };
+const HOME_KEEP_IDS = () => new Set([homeShapeId(), 'impeccable-shape-home', 'impeccable-design-home', 'impeccable-extract-home']);
+const isKeepHome = (n, id, reopen) => n === 6 && !!reopen && reopen.note === 'pages-open' && HOME_KEEP_IDS().has(id);
 const receiptPredatesReopen = (n, id, r, reopen) => {
   if (!reopen || isKeepHome(n, id, reopen)) return false;
   const rAt = Date.parse(r.ended || r.started || '');
@@ -148,7 +155,7 @@ function verifyReceipts(n, { forEarlier = false } = {}) {
           if (forEarlier && n >= 6 && MUTABLE_RE.test(norm)) continue;
           if (forEarlier && (n === 4 || n === 5) && MUTABLE_RE.test(norm) && laterDeclaredWriterMatches(norm, r.seq, cur)) continue;
           if (keepHome && MUTABLE_RE.test(norm) && (laterDeclaredWriterMatches(norm, r.seq, cur) || matchesHomeExport(norm, reopen.at))) continue;
-          if (!forEarlier && (n === 6 || n === 8) && MUTABLE_RE.test(norm) && laterWriterExists(norm, r.seq, reqIds)) continue;
+          if (!forEarlier && (n === 6 || n === 8) && MUTABLE_RE.test(norm) && (laterWriterExists(norm, r.seq, reqIds) || approvedPatchWriter(norm, cur))) continue;
           bad.push(`receipt "${id}": ${w.path} was edited after the receipt (hash differs). Re-run the owner skill, or make a new receipt with --reason "<why>"`);
         }
       }
@@ -264,7 +271,7 @@ function verify(n) {
       }
     }
   }
-  if (n >= 6 && pagesOpened()) { const dc = json('private/pass/decisions-check.json'); if (!dc || dc.ok !== true) bad.push('Home :pass completion record private/pass/decisions-check.json is missing or not ok: true (Home must have finished its :pass before pages can clear gates 6-9)'); }
+  if (n >= 6 && pagesOpened()) { const pp = passProofProblem(); if (pp) bad.push('Home :pass proof is not valid: ' + pp + ' (Home must have finished its :pass before pages can clear gates 6-9)'); }
   if (n === 6) {
     const ag6 = ex('AGENTS.md') ? readFileSync('AGENTS.md', 'utf8') : ''; const stk = ((ag6.match(/^\s*(?:[-*]\s+)?(?:\*\*)?Stack(?:\*\*)?:\s*(?:\*\*)?\s*`?([\w-]+)/im) || [])[1] || 'astro-static').toLowerCase(); const bo = ((ag6.match(/^\s*(?:[-*]\s+)?(?:\*\*)?Build output(?:\*\*)?:\s*(?:\*\*)?\s*`?([\w./-]+)/im) || [])[1] || (stk === 'nextjs-static' ? 'out' : stk === 'plain-html' ? '.' : 'dist')).replace(/\/$/, '');
     if (!ex(join(bo, 'index.html'))) bad.push(`no build output ${bo}/index.html for stack ${stk} (set "Build output:" in AGENTS.md if it differs)`);
@@ -310,6 +317,7 @@ function exportProblems(e) {
   const cur = digestDir(EXPORT_DIR);
   if (!cur || !cur.files) out.push(`the export artifact ${EXPORT_DIR}/ is gone; cut it again with \`node scripts/export-site.mjs\``);
   else if (cur.digest !== e.digest) out.push(`the export artifact ${EXPORT_DIR}/ changed after the export was cut (digest ${cur.digest.slice(0, 12)} now, ${String(e.digest).slice(0, 12)} recorded). Run \`node scripts/export-site.mjs\` again and re-run the checks on that export`);
+  if (cur && cur.files) { const cl = spawnSync('node', [join(dirname(fileURLToPath(import.meta.url)), 'check-links.mjs'), '--dist', EXPORT_DIR, '--out', 'private/export-links.json'], { encoding: 'utf8' }); if (cl.status !== 0) out.push(`the export ${EXPORT_DIR}/ does not match the scoped SITEMAP.json (missing in-scope pages, unlisted pages or links to missing pages): ${String(cl.stdout || cl.stderr).trim().split('\n').slice(1, 3).join(' ')}`); }
   const head = gitHead();
   if (head) {
     if (!e.commit || e.commit === 'no-git') out.push(`EXPORT.json has no real git commit while this is a git repo; cut the export again with \`node scripts/export-site.mjs\``);
@@ -373,7 +381,7 @@ if (cmd === 'status') {
   mkdirSync('private', { recursive: true });
   const approvedHashes = {}; for (const f of approvedFiles(n)) approvedHashes[f] = sha(f);
   const sec = json('SECTION-MAP.json'); const sectionSig = n === 5 && sec && sec.routes ? createHash('sha256').update(JSON.stringify(Object.entries(sec.routes).filter(([k]) => k === 'home').map(([k, v]) => [k, v.map(r => r.section_id)]))).digest('hex').slice(0, 16) : undefined;
-  const entry = { event: 'done', phase: n, name: NAMES[n], at: new Date().toISOString(), commit: commit(), approved: flag('--approved'), approvedQuote: flag('--approved-quote'), approvedRef: flag('--approved-ref'), approvedHashes: Object.keys(approvedHashes).length ? approvedHashes : undefined, sectionSig, exportDigest: n >= 8 ? ((json('private/EXPORT.json') || {}).digest || undefined) : undefined, exportCommit: n >= 8 ? ((json('private/EXPORT.json') || {}).commit || undefined) : undefined, note: flag('--note', ''), backfill: backfill || undefined, predates: backfill && predates ? predates : undefined, lane: n === 1 ? flag('--lane', 'scratch') : undefined };
+  const entry = { event: 'done', phase: n, name: NAMES[n], at: new Date().toISOString(), commit: commit(), ...(n === 7 && !pagesOpened() ? { passDigest: passDigest() } : {}), approved: flag('--approved'), approvedQuote: flag('--approved-quote'), approvedRef: flag('--approved-ref'), approvedHashes: Object.keys(approvedHashes).length ? approvedHashes : undefined, sectionSig, exportDigest: n >= 8 ? ((json('private/EXPORT.json') || {}).digest || undefined) : undefined, exportCommit: n >= 8 ? ((json('private/EXPORT.json') || {}).commit || undefined) : undefined, note: flag('--note', ''), backfill: backfill || undefined, predates: backfill && predates ? predates : undefined, lane: n === 1 ? flag('--lane', 'scratch') : undefined };
   appendFileSync(LOG, JSON.stringify(entry) + '\n');
   if (ex('WORKFLOW.md')) appendFileSync('WORKFLOW.md', `\n- ${entry.at.slice(0, 10)} phase ${n} (${NAMES[n]}) ${backfill ? 'BACKFILLED, NOT VERIFIED (' + backfill + ')' : 'verified done with receipts'}; commit ${entry.commit}${entry.approved ? '; Hadi approved: ' + entry.approved : ''}${entry.note ? '; ' + entry.note : ''}`);
   console.log(`logged: phase ${n} (${NAMES[n]}) ${backfill ? RED('BACKFILLED, NOT VERIFIED') : 'done'}`);
@@ -402,7 +410,7 @@ if (cmd === 'status') {
   const q = flag('--approved-quote'); const m = doneMap(); const bad = [];
   if (!m[9]) bad.push('Home is not finished: gate 9 (handoff) is not logged done. Home first, then the other pages');
   else { const b = verifyDone(9, m[9]); if (b.length) bad.push('gate 9 is no longer valid: ' + b[0]); }
-  { const dc = json('private/pass/decisions-check.json'); if (!dc || dc.ok !== true) bad.push('Home :pass is not recorded complete (private/pass/decisions-check.json missing or not ok: true)'); }
+  { const pp = passProofProblem(); if (pp) bad.push('Home :pass is not recorded complete: ' + pp); }
   if (!q) bad.push('needs Hadi\'s own words that Home is approved with the client\'s feedback in hand: --approved-quote "<his words>" --feedback "<what the client said, or none yet>"');
   else if (/\b(hold|pause|don.t do anything|do nothing|not yet|stop)\b/i.test(q)) bad.push('the quoted words contain a hold; get a clean yes first');
   if (!flag('--feedback')) bad.push('needs --feedback "<the client\'s feedback on Home>" (write "none yet" only if Hadi says so)');

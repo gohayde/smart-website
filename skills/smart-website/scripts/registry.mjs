@@ -1,3 +1,5 @@
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 // Receipt registry. Why: in v0.4.0 an agent could fake any receipt with `--exec "echo ok"` and no outputs, and the gate only checked the id.
 // Each receipt id now has an allowed skill, a required mode and, for scripts, a command that must contain the real script name.
 // Used by run-skill.mjs (refuses a bad receipt when it is made) and gate.mjs (rejects it again when the gate reads it).
@@ -77,10 +79,11 @@ export const REGISTRY = [
   [/^critique-\d+$/, { skill: 'impeccable', mode: 'handoff', extra: ranByProblem }],
   [/^rhythm$/, script('check-cohesion.mjs')],
   [/^look-distinct$/, { ...script('check-distinct.mjs'), extra: r => {
-    const c = r.execCommand || '';
-    if (/--(registry|design|look|previous|no-append|project)\b/.test(c)) return `receipt "${r.id}": the look check must run on the project's own DESIGN.md, LOOK.json and the shipped registry; --registry/--design/--look/--previous/--no-append/--project are for tests only`;
-    if (!/(^|[\\/\s"'])(\.smart-website|scripts)[\\/]+check-distinct\.mjs/.test(c)) return `receipt "${r.id}": run the installed .smart-website/check-distinct.mjs (not a copy in the project folder)`;
-    return '';
+    const c = (r.execCommand || '').trim();
+    const m = c.match(/^node\s+(?:"([^"]+)"|'([^']+)'|(\S+))\s*$/);
+    if (!m) return `receipt "${r.id}": run exactly \`node <installed path>/check-distinct.mjs\` with no arguments (the look check reads the project's own DESIGN.md, LOOK.json and the shipped registry)`;
+    const given = resolve(m[1] || m[2] || m[3]).replace(/\\/g, '/').toLowerCase(); const mine = resolve(dirname(fileURLToPath(import.meta.url)), 'check-distinct.mjs').replace(/\\/g, '/').toLowerCase();
+    return given === mine ? '' : `receipt "${r.id}": run the installed checker ${mine} (not another copy of check-distinct.mjs)`;
   } }],
   [/^slots-validated$/, script('validate-slots.mjs')],
   [/^mock-images$|^assets$/, { skill: /^(smart-website|council)$/, mode: 'handoff' }],
