@@ -10,7 +10,8 @@ export const SURFACE_SUBS = ['text', 'muted', 'border', 'accent'];
 export const BANNED_FONTS = ['inter', 'geist', 'poppins', 'space grotesk', 'plus jakarta sans', 'manrope', 'dm sans', 'outfit', 'sora', 'instrument serif'];
 
 export function readRefJson(name) {
-  for (const p of [join(HERE, '..', 'references', name), join(HERE, name)]) {
+  // The copy installed next to the scripts wins; a project-level `references/` folder one level up is never trusted first.
+  for (const p of [join(HERE, name), join(HERE, '..', 'references', name)]) {
     if (existsSync(p)) { try { return JSON.parse(readFileSync(p, 'utf8')); } catch {} }
   }
   return null;

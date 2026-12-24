@@ -116,6 +116,7 @@ const loadEntries = (raw) => {
 
 const regRaw = registryArg ? jr(registryArg) : readRefJson('builds-registry.json');
 if (registryArg && !regRaw) { console.log(`LOOK-DISTINCT FAIL\n- registry file "${registryArg}" is missing or invalid JSON`); process.exit(1); }
+if (!registryArg && (!regRaw || loadEntries(regRaw).length < 1)) { console.log('LOOK-DISTINCT FAIL\n- the shipped builds-registry.json is missing, invalid or empty; reinstall the skill scripts (node install-hooks.mjs)'); process.exit(1); }
 const regEntries = loadEntries(regRaw).map(e => ({ ...e, _source: 'builds-registry.json' }));
 const prevRaw = existsSync(prevPath) ? jr(prevPath) : null;
 const prevEntries = loadEntries(prevRaw)
