@@ -26,7 +26,7 @@ Run every `node scripts/...` line from the project root; the scripts sit in the 
 | --- | --- | --- |
 | Sitemap, content, section map | `modules/sitemap-builder`, `modules/website-pass`, `references/content-json-prompt.md` (instructions, no Impeccable) | Claude |
 | Rhythm | `node scripts/check-cohesion.mjs rhythm` (receipt `rhythm`) | Claude |
-| Content completeness | `node scripts/check-content.mjs` (receipt `content-check`, writes `private/content-check.json`) | Claude |
+| Content completeness | `node scripts/check-content.mjs --src content` (receipt `content-check`, writes `private/content-check.json`) | Claude |
 No Impeccable command runs in this phase.
 
 ## Questions

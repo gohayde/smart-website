@@ -50,7 +50,7 @@ const commit = () => { const r = spawnSync('git', ['rev-parse', '--short', 'HEAD
 const homeFirst = () => !/Scope:\s*full/i.test(ex('SCOPE.md') ? readFileSync('SCOPE.md', 'utf8') : '');
 // After `gate.mjs pages-open`, Home has already finished gates 0-9 (including its :pass); gates 6-9 now run for the new pages only.
 const pagesOpened = () => !homeFirst() && readLog().some(e => e.event === 'pages-open');
-const inScope = pgs => homeFirst() ? pgs.filter(p => !p.slug || /^\/?(home)?\/?$/.test(p.slug)) : pgs;
+const inScope = pgs => homeFirst() ? pgs.filter(p => !p.slug || /^\/?(home)?\/?$/.test(p.slug)) : pgs.filter(p => p.in_scope !== false);
 const pages = () => { const sm = json('SITEMAP.json'); return sm && Array.isArray(sm.pages) && inScope(sm.pages).length ? inScope(sm.pages).map(p => ((p.slug || 'home').replace(/^\/|\/$/g, '') || 'home').replace(/\//g, '-')) : ['home']; };
 const lastRound = () => lastNum('private', /^score-\d+\.md$/);
 // Receipt ids each phase needs (ids are set by --id when the receipt is made).
@@ -73,31 +73,60 @@ function required(n) {
   }
 }
 const MUTABLE_RE = /^(src|dist|out|public|content)\//;
-// Files a later phase edits on purpose (the score loop fixes src and rebuilds dist). An earlier phase's receipt must not re-hash them when a LATER phase asks;
-// the final state is held by the later phases' own receipts (lint-tokens-final, the export digest that Hadi's yes is tied to).
-const laterWriterExists = (filePath, afterSeq, reqIds) => receipts().some(r => r.status === 'ok' && !registryProblem(r) && (!reqIds || reqIds.has(r.id)) && r.seq > afterSeq && (r.writes || []).some(w => w.path.replace(/\\/g, '/') === filePath.replace(/\\/g, '/')));
+// Registered commands allowed to write mutable site files (src/dist/out/public/content) after an earlier phase closed.
+// Phase 4/5 receipts allow a changed hash on a mutable file ONLY when one of these registered commands ran AFTER that
+// receipt and itself recorded the file's CURRENT sha256 (hand-edits and unregistered receipts still fail).
+const LATER_WRITER_ID = /^(website-pass|assets|build|impeccable-(design|craft|extract)-(home|pages|finish)|impeccable-(polish|harden|clarify)-finish)$/;
+const normPath = p => String(p).replace(/\\/g, '/');
+const laterDeclaredWriterMatches = (filePath, afterSeq, curHash) => {
+  const norm = normPath(filePath);
+  return receipts().some(r => r.status === 'ok' && !registryProblem(r) && LATER_WRITER_ID.test(r.id) && r.seq > afterSeq && (r.writes || []).some(w => normPath(w.path) === norm && w.sha256 === curHash));
+};
+// Within phase 6 or 8, an earlier required writer's output may be overwritten by a later required writer of the same phase (e.g. design -> extract, polish -> harden -> clarify).
+const laterWriterExists = (filePath, afterSeq, reqIds) => {
+  const norm = normPath(filePath);
+  return receipts().some(r => r.status === 'ok' && !registryProblem(r) && LATER_WRITER_ID.test(r.id) && (!reqIds || reqIds.has(r.id)) && r.seq > afterSeq && (r.writes || []).some(w => normPath(w.path) === norm));
+};
+const lastReopen = n => {
+  const e = readLog().filter(x => x.event === 'reopen' && x.phase === n).pop();
+  const at = e && e.at ? Date.parse(e.at) : 0;
+  return Number.isFinite(at) && at > 0 ? { at, note: e.note || '' } : null;
+};
+const HOME_KEEP = new Set(['impeccable-shape-home', 'impeccable-design-home', 'impeccable-extract-home']);
 function verifyReceipts(n, { forEarlier = false } = {}) {
-  const bad = []; const reqIds = new Set(required(n));
+  const bad = []; const reqIds = new Set(required(n)); const reopen = lastReopen(n);
   for (const id of reqIds) {
     const r = latest(id);
     if (!r && badLatest(id)) { bad.push(`${badLatest(id)}; a receipt that does not match the registry does not count`); continue; }
     if (!r) { bad.push(`missing receipt "${id}" (node scripts/run-skill.mjs ... --id ${id}); a file existing is not proof the step ran`); continue; }
+    if (reopen && !(n === 6 && reopen.note === 'pages-open' && HOME_KEEP.has(id))) {
+      const rAt = Date.parse(r.ended || r.started || '');
+      if (!Number.isFinite(rAt) || rAt < reopen.at) { bad.push(`receipt "${id}" predates the phase ${n} reopen (${new Date(reopen.at).toISOString()}); re-run it for the reopened scope`); continue; }
+    }
     for (const rd of r.reads || []) {
-      const norm = rd.path.replace(/\\/g, '/');
+      const norm = normPath(rd.path);
       if (!ex(rd.path)) bad.push(`receipt "${id}": input ${rd.path} is gone`);
-      else if (sha(rd.path) !== rd.sha256) {
-        if (forEarlier && n >= 6 && MUTABLE_RE.test(norm)) continue;
-        if (forEarlier && n === 5 && pagesOpened() && /^(SECTION-MAP\.json|RHYTHM\.md)$/.test(norm)) continue;
-        bad.push(`receipt "${id}": input ${rd.path} was edited after the check ran; run the check again`);
+      else {
+        const cur = sha(rd.path);
+        if (cur !== rd.sha256) {
+          if (forEarlier && n >= 6 && MUTABLE_RE.test(norm)) continue;
+          if (forEarlier && (n === 4 || n === 5) && MUTABLE_RE.test(norm) && laterDeclaredWriterMatches(norm, r.seq, cur)) continue;
+          if (forEarlier && n === 5 && pagesOpened() && /^(SECTION-MAP\.json|RHYTHM\.md)$/.test(norm)) continue;
+          bad.push(`receipt "${id}": input ${rd.path} was edited after the check ran; run the check again`);
+        }
       }
     }
     for (const w of r.writes || []) {
-      const norm = w.path.replace(/\\/g, '/');
+      const norm = normPath(w.path);
       if (!ex(w.path)) bad.push(`receipt "${id}": output ${w.path} is gone`);
-      else if (sha(w.path) !== w.sha256) {
-        if (forEarlier && n >= 6 && MUTABLE_RE.test(norm)) continue;
-        if (!forEarlier && (n === 6 || n === 8) && MUTABLE_RE.test(norm) && laterWriterExists(norm, r.seq, reqIds)) continue;
-        bad.push(`receipt "${id}": ${w.path} was edited after the receipt (hash differs). Re-run the owner skill, or make a new receipt with --reason "<why>"`);
+      else {
+        const cur = sha(w.path);
+        if (cur !== w.sha256) {
+          if (forEarlier && n >= 6 && MUTABLE_RE.test(norm)) continue;
+          if (forEarlier && (n === 4 || n === 5) && MUTABLE_RE.test(norm) && laterDeclaredWriterMatches(norm, r.seq, cur)) continue;
+          if (!forEarlier && (n === 6 || n === 8) && MUTABLE_RE.test(norm) && laterWriterExists(norm, r.seq, reqIds)) continue;
+          bad.push(`receipt "${id}": ${w.path} was edited after the receipt (hash differs). Re-run the owner skill, or make a new receipt with --reason "<why>"`);
+        }
       }
     }
   }
@@ -183,7 +212,7 @@ function verify(n) {
     const sm = json('SITEMAP.json'), sec = json('SECTION-MAP.json');
     if (!sm || !Array.isArray(sm.pages) || !sm.pages.length) bad.push('SITEMAP.json has no pages[]');
     else if (!sec || typeof sec.routes !== 'object') bad.push('SECTION-MAP.json needs { "routes": { "<slug>": [ { "section_id", "component", "variant", "source": "reference|base|new", "mobile" } ] } }');
-    else for (const pg of (homeFirst() ? sm.pages.filter(p => !p.slug || /^\/?(home)?\/?$/.test(p.slug)) : sm.pages)) {
+    else for (const pg of inScope(sm.pages)) {
       const slug = (pg.slug || 'home').replace(/^\/|\/$/g, '') || 'home';
       const cf = `content/${slug}.json`; if (!ex(cf) && !(slug === 'home' && ex('content/home.json'))) bad.push(`no content file for page "${slug}" (${cf})`);
       const rows = sec.routes[slug] || sec.routes[pg.slug]; if (!rows || !rows.length) { bad.push(`SECTION-MAP.json has no sections for page "${slug}"`); continue; }
@@ -223,7 +252,7 @@ function verify(n) {
     if (!last || !ex(last)) bad.push('no audit report (private/audit-N/report.json)');
     else if (!files(join('private', au[au.length - 1], 'states'), /\.png$/i).length) bad.push('no state screenshots: run audit-page.mjs with --states (hover, focus, open, last accordion item)');
     {
-      const lastScore = sc.sort((a, b) => Number(a.match(/\d+/)) - Number(b.match(/\d+/))).pop(); const txt = lastScore ? readFileSync(join('private', lastScore), 'utf8') : '';
+      const lastScore = sc.length ? sc[sc.length - 1] : null; const txt = lastScore ? readFileSync(join('private', lastScore), 'utf8') : '';
       for (const d of ['colour rhythm', 'spacing', 'type', 'card consistency', 'state coverage']) { const m = txt.match(new RegExp('Cohesion[ :|-]+' + d + '\\s*\\|\\s*(\\d+(?:\\.\\d+)?)', 'i')); if (!m) bad.push(`score file has no "Cohesion ${d} | <score> | evidence" line`); else if (Number(m[1]) < 8) bad.push(`Cohesion ${d} is ${m[1]}; ship threshold is 8`); }
     }
     { const rn = Math.max(0, ...sc.map(f => Number(f.match(/\d+/)[0]))); const dj = json(`private/detect-${rn}.json`); if (!dj || !Array.isArray(dj.findings)) bad.push(`private/detect-${rn}.json missing or has no findings[] (impeccable detect output; each finding { id, status: fixed|accepted, reason })`); else for (const f of dj.findings) { if (!['fixed', 'accepted'].includes(f.status)) bad.push(`detect finding ${f.id}: not fixed and not accepted`); else if (f.status === 'accepted' && !f.reason) bad.push(`detect finding ${f.id}: accepted without a written reason`); } }
@@ -239,7 +268,7 @@ function verify(n) {
     need('HANDOFF.md', 200); const ho = ex('HANDOFF.md') ? readFileSync('HANDOFF.md', 'utf8') : '';
     for (const k of ['Accepted findings', 'Assumptions', 'Open client items', 'Skipped or backfilled']) if (!new RegExp(k, 'i').test(ho)) bad.push(`HANDOFF.md has no "${k}" section`);
     const sk = ((ex('WORKFLOW.md') ? readFileSync('WORKFLOW.md', 'utf8') : '').match(/##\s*What we skipped and why\s*\n([\s\S]*?)(\n##\s|$)/i) || [])[1];
-    if (sk === undefined) bad.push('WORKFLOW.md has no "## What we skipped and why" section'); else if (sk.replace(/none|n\/a|-|\s/gi, '')) bad.push('WORKFLOW.md "What we skipped and why" is not empty; do the work or tell Hadi before handoff');
+    if (sk === undefined) bad.push('WORKFLOW.md has no "## What we skipped and why" section'); else if (sk.replace(/\b(?:none|n\/a)\b|[-.\u2013\u2014()\s]/gi, '')) bad.push('WORKFLOW.md "What we skipped and why" is not empty; do the work or tell Hadi before handoff');
     { const hm = ex('docs/HANDOFF-MESSAGE.md') ? readFileSync('docs/HANDOFF-MESSAGE.md', 'utf8') : ''; if (!hm.trim()) bad.push('docs/HANDOFF-MESSAGE.md is missing (ONE short message to read aloud to the client, not a report)'); else { if (hm.split(/\s+/).filter(Boolean).length > 140) bad.push('docs/HANDOFF-MESSAGE.md is over 140 words; it is read aloud, not read'); if (/^\s*(\d+[.)]|[-*])\s.*\?\s*$/m.test(hm) || /\|.*\|/.test(hm)) bad.push('docs/HANDOFF-MESSAGE.md must be one short paragraph to read aloud: no list of questions and no table'); } }
     { const bf0 = json('private/brief-form.json'); const hl = ho.toLowerCase(); for (const a of (bf0 && bf0.assumed) || []) if (!hl.includes(a.toLowerCase().slice(0, 25))) bad.push(`HANDOFF.md does not list the ASSUMED fact "${a.slice(0, 50)}"`); }
     { const held = (wfText().match(/##\s*Held\s*\n([\s\S]*?)(\n##\s|$)/i) || [])[1] || ''; const open = held.split('\n').filter(l => /^\s*[-*]\s+\S/.test(l) && !/\[(done|dropped)\]/i.test(l)); if (open.length) bad.push(`WORKFLOW.md "## Held" still lists ${open.length} command(s) not done or dropped: ${open[0].trim().slice(0, 60)}`); }
@@ -330,7 +359,7 @@ if (cmd === 'status') {
   const door = p; const m = doneMap(); const miss = [];
   const need = door === 'merge' ? 10 : (lane() === 'base' ? 5 : 6);
   if (door === 'build' && (process.env.CI || process.env.CF_PAGES)) { console.log('guard build: running in CI (private/ is not there). The merge door (gate.mjs guard merge) is the enforcement; skipping here'); process.exit(0); }
-  for (let i = 0; i < need; i++) { if (!m[i]) { miss.push(`phase ${i} (${NAMES[i]}) is not logged done`); continue; } const b = verifyDone(i, m[i], { forEarlier: i < need - 1 }); if (b.length) miss.push(`phase ${i}: ${b[0]}`); }
+  for (let i = 0; i < need; i++) { if (!m[i]) { miss.push(`phase ${i} (${NAMES[i]}) is not logged done`); continue; } const b = verifyDone(i, m[i], { forEarlier: door === 'merge' ? i < need - 1 : true }); if (b.length) miss.push(`phase ${i}: ${b[0]}`); }
   if (door === 'merge') for (const [i, e] of Object.entries(m)) if (e.backfill && !e.predates) miss.push(`phase ${i} is BACKFILLED, NOT VERIFIED`);
   if (door !== 'merge') for (const i of [3, 4, 5]) if (m[i] && m[i].backfill && !m[i].predates) miss.push(`phase ${i} was BACKFILLED; the build door stays shut`);
   if (door === 'push') { let d = spawnSync('git', ['diff', '--name-only', '@{upstream}...HEAD'], { encoding: 'utf8' }); if (d.status !== 0) d = spawnSync('git', ['diff', '--name-only', 'origin/HEAD...HEAD'], { encoding: 'utf8' }); if (d.status !== 0) d = spawnSync('git', ['show', '--name-only', '--pretty=', 'HEAD'], { encoding: 'utf8' }); const touched = d.status === 0 ? d.stdout.split('\n').some(f => /^(src|public)\//.test(f)) : true; if (!touched) { console.log('guard push: no site files in this push, open'); process.exit(0); } }

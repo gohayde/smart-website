@@ -31,7 +31,16 @@ const die = (m, code = 1) => { console.error('REFUSED: ' + m); process.exit(code
 const jr = f => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 const cmd = arg('--cmd'), stage = arg('--stage'); if (!cmd || !stage) die('usage: run-impeccable.mjs --cmd <command> --stage <stage> [--writes a,b] [--id <id>] [--note "..."]', 2);
 const id = arg('--id', `impeccable-${cmd}-${stage}`); const timeout = Number(arg('--timeout', 1200)) * 1000;
-const sp = stageProblem(id); if (sp) die(sp);
+const roundId = id.match(/^(detect|critique)-(\d+)$/);
+let sp = '';
+if (roundId) {
+  if (cmd !== roundId[1]) sp = `receipt id "${id}" requires --cmd ${roundId[1]}, not "${cmd}"`;
+  else if (!['score', 'prepass'].includes(stage)) sp = `receipt id "${id}" may only run at stage "score" or "prepass", not "${stage}"`;
+  else sp = stageProblem(`impeccable-${cmd}-prepass`);
+} else {
+  sp = stageProblem(id);
+}
+if (sp) die(sp);
 
 // ---- who runs it: Gemini when the phase 0 test says ok, else the ONE recorded fallback decision
 const tools = jr('private/tools.json'); if (!tools) die('no private/tools.json: run phase 0 (check-tools.mjs) first');
@@ -136,7 +145,7 @@ if (stage !== 'pass') {
 if (existsSync(`private/pass/${cmd}.json`) && !arg('--reason')) die(`${cmd} already has a proposal (private/pass/${cmd}.json). To make a new one pass --reason "<why>"; the old card answer then stops counting (it belongs to the old patch) and Hadi gets a new card.`);
 const buildDir = (() => { try { const m = readFileSync('AGENTS.md', 'utf8').match(/^\s*(?:[-*]\s+)?(?:\*\*)?Build output(?:\*\*)?:\s*(?:\*\*)?\s*`?([\w./-]+)/im); if (m) return m[1]; } catch {} return existsSync('out') && !existsSync('dist') ? 'out' : 'dist'; })();
 if (!existsSync('package.json')) die('no package.json: the pass needs a project that builds');
-const SKIP = new Set(['node_modules', '.git', 'private', 'dist', 'out', '.astro', '.claude', '.wrangler']); // .smart-website IS copied: the project's own prebuild guard lives there
+const SKIP = new Set(['node_modules', '.git', 'private', 'dist', 'out', '.astro', '.claude', '.impeccable', '.wrangler']); // .smart-website IS copied: the project's own prebuild guard lives there
 const tmp = mkdtempSync(join(tmpdir(), `sw-pass-${cmd}-`));
 const cleanup = () => { try { const nm = join(tmp, 'node_modules'); if (existsSync(nm)) { if (process.platform === 'win32') rmdirSync(nm); else unlinkSync(nm); } } catch {} try { rmSync(tmp, { recursive: true, force: true, maxRetries: 3 }); } catch {} };
 cpSync(process.cwd(), tmp, { recursive: true, filter: s => !SKIP.has(s.slice(process.cwd().length).split(/[\\/]/).filter(Boolean)[0] || '') });
@@ -188,6 +197,7 @@ try {
   rmSync(join(tmp, buildDir), { recursive: true, force: true });
   mkdirSync('private/prompts', { recursive: true }); const pf = resolve(`private/prompts/${id}.md`); writeFileSync(pf, prompt);
   const run = rcmd(tmp, pf); if (run.status !== 0) { cleanup(); die(`${runner} did not finish ${cmd} unattended (exit ${run.status}${run.error ? ', ' + run.error.code : ''}). ${((run.stderr || run.stdout || '').trim().split('\n').pop() || '').slice(0, 200)}`); }
+  rmSync(join(tmp, '.impeccable'), { recursive: true, force: true });
   git('add', '-A'); const d = git('diff', '--cached', '--binary'); const patch = d.stdout || '';
   const names = (git('diff', '--cached', '--name-only').stdout || '').split('\n').filter(Boolean);
   const bad = names.filter(n => /^(private|node_modules|\.git)\//.test(n)); if (bad.length) { cleanup(); die(`${runner} changed files it must not touch: ${bad.join(', ')}`); }

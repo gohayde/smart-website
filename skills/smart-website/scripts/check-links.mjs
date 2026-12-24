@@ -11,7 +11,7 @@ let sm = null; try { sm = JSON.parse(readFileSync(arg('--sitemap', 'SITEMAP.json
 if (!sm || !Array.isArray(sm.pages)) { console.log('CHECK-LINKS FAIL\n- SITEMAP.json is missing or has no pages[]'); process.exit(1); }
 const cleanR = r => ('/' + String(r).split(/[?#]/)[0].replace(/index\.html$/, '').replace(/\.html$/, '').replace(/^\/+|\/+$/g, '')).replace(/\/$/, '') || '/';
 const homeOnly = !/Scope:\s*full/i.test(existsSync('SCOPE.md') ? readFileSync('SCOPE.md', 'utf8') : ''); // Home first is the default: until pages are open only Home (and 404) may be built
-const allowed = new Set((homeOnly ? sm.pages.filter(p => !p.slug || /^\/?(home)?\/?$/.test(p.slug)) : sm.pages).map(p => cleanR(p.slug || '/'))); allowed.add('/'); allowed.add('/404');
+const allowed = new Set((homeOnly ? sm.pages.filter(p => !p.slug || /^\/?(home)?\/?$/.test(p.slug)) : sm.pages.filter(p => p.in_scope !== false)).map(p => cleanR(p.slug || '/'))); allowed.add('/'); allowed.add('/404');
 const later = existsSync('private/later.md') ? readFileSync('private/later.md', 'utf8') : '';
 const walk = (d, o = []) => { if (!existsSync(d)) return o; for (const f of readdirSync(d)) { const p = join(d, f); statSync(p).isDirectory() ? walk(p, o) : /\.html$/.test(p) && o.push(p); } return o; };
 const pages = walk(dist); const built = new Set(pages.map(f => cleanR(f.slice(dist.length).replace(/\\/g, '/')))); if (!pages.length) problems.push(`no built pages in ${dist}/ (run the build first)`);

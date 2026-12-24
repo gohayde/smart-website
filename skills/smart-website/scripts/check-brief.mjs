@@ -19,7 +19,8 @@ import { extract, same, sourceTexts, norm, jr, isHealthTrade } from './brief-lib
 const has = n => process.argv.includes(n);
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i > -1 && process.argv[i + 1] && !process.argv[i + 1].startsWith('--') ? process.argv[i + 1] : d; };
 const BRIEF = arg('--brief', 'docs/CLIENT-BRIEF.md');
-const briefClaims = () => { const b = existsSync(BRIEF) ? readFileSync(BRIEF, 'utf8') : ''; const as = (jr('docs/approved-assumptions.json') || []).map(a => a.text).join('\n'); return { text: norm(b), claims: extract(b + '\n' + as), assumptions: norm(as) }; };
+const stripBriefQs = raw => String(raw).replace(/\r\n/g, '\n').split('\n').filter(l => !/^\s*#{1,6}\s*Q\d*(?:[.:)]|\s+)/i.test(l) && !/^\s*\*\*Q\d*(?:[.:)]|\s+).*?\*\*\s*$/i.test(l)).join('\n');
+const briefClaims = () => { const b = existsSync(BRIEF) ? stripBriefQs(readFileSync(BRIEF, 'utf8')) : ''; const as = (jr('docs/approved-assumptions.json') || []).map(a => a.text).join('\n'); return { text: norm(b), claims: extract(b + '\n' + as), assumptions: norm(as) }; };
 
 if (has('--form')) {
   const problems = []; const rep = { stage: 'form' }; const out = arg('--out', 'private/brief-form.json');
