@@ -78,12 +78,15 @@ export const REGISTRY = [
   [/^checker$/, { skill: /^(smart-website|hallmark|taste)$/ }],
   [/^critique-\d+$/, { skill: 'impeccable', mode: 'handoff', extra: ranByProblem }],
   [/^rhythm$/, script('check-cohesion.mjs')],
-  [/^look-distinct$/, { ...script('check-distinct.mjs'), extra: r => {
+  [/^look-distinct$/, { skill: 'smart-website', mode: 'exec', exec: /^\s*node\s+(?:"[^"]+"|'[^']+'|[^\s;&|#`<>$"']+)\s*$/, noMeta: false, extra: r => {
     const c = (r.execCommand || '').trim();
     const m = c.match(/^node\s+(?:"([^"]+)"|'([^']+)'|(\S+))\s*$/);
     if (!m) return `receipt "${r.id}": run exactly \`node <installed path>/check-distinct.mjs\` with no arguments (the look check reads the project's own DESIGN.md, LOOK.json and the shipped registry)`;
-    const given = resolve(m[1] || m[2] || m[3]).replace(/\\/g, '/').toLowerCase(); const mine = resolve(dirname(fileURLToPath(import.meta.url)), 'check-distinct.mjs').replace(/\\/g, '/').toLowerCase();
-    return given === mine ? '' : `receipt "${r.id}": run the installed checker ${mine} (not another copy of check-distinct.mjs)`;
+    const given = resolve(m[1] || m[2] || m[3]);
+    if (!/(^|[\\/])check-distinct\.mjs$/.test(given)) return `receipt "${r.id}": the command must run check-distinct.mjs`;
+    // Any copy byte-identical to the shipped checker is fine (skill folder or .smart-website/); an edited copy is not.
+    let a = '', b = ''; try { a = readFileSync(given, 'utf8'); b = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), 'check-distinct.mjs'), 'utf8'); } catch {}
+    return a && a === b ? '' : `receipt "${r.id}": that check-distinct.mjs is not the shipped checker (run the one in the skill folder or .smart-website/)`;
   } }],
   [/^slots-validated$/, script('validate-slots.mjs')],
   [/^mock-images$|^assets$/, { skill: /^(smart-website|council)$/, mode: 'handoff' }],

@@ -170,7 +170,11 @@ r = run('cards.mjs', 'record', '--id', 'dec-typeset', '--cmd', 'typeset', '--que
   runA('cards.mjs', 'record', '--id', 'ap-typeset', '--cmd', 'typeset', '--question', 'typeset: apply it?', '--options', 'Apply it (Recommended) :: change lands | Skip it :: nothing changes', '--answer', 'Apply it', '--quote', 'yes do it');
   runA('cards.mjs', 'decision', '--cmd', 'typeset', '--decision', 'apply', '--card', 'ap-typeset');
   xa = runA('cards.mjs', 'apply', '--cmd', 'typeset'); const apj = existsSync(join(ap, 'private/pass/applied.json')) ? JSON.parse(readFileSync(join(ap, 'private/pass/applied.json'), 'utf8')) : null;
-  t('Codex blocker: an approved pass patch is applied by cards.mjs apply and its file hash is recorded as a writer', xa.status === 0 && /color:blue/.test(readFileSync(join(ap, 'src/a.css'), 'utf8')) && apj && apj.applied[0].files[0].path === 'src/a.css' && /^[0-9a-f]{64}$/.test(apj.applied[0].files[0].sha256), out(xa)); }
+  t('Codex blocker: an approved pass patch is applied by cards.mjs apply and its file hash is recorded as a writer', xa.status === 0 && /color:blue/.test(readFileSync(join(ap, 'src/a.css'), 'utf8')) && apj && apj.applied[0].files[0].path === 'src/a.css' && /^[0-9a-f]{64}$/.test(apj.applied[0].files[0].sha256), out(xa));
+  writeFileSync(join(ap, 'private/pass/layout.patch'), '');
+  runA('cards.mjs', 'record', '--id', 'ap-layout', '--cmd', 'layout', '--question', 'layout: apply it?', '--options', 'Apply it (Recommended) :: change lands | Skip it :: nothing changes', '--answer', 'Apply it', '--quote', 'ok');
+  runA('cards.mjs', 'decision', '--cmd', 'layout', '--decision', 'apply', '--card', 'ap-layout');
+  xa = runA('cards.mjs', 'apply', '--cmd', 'layout'); t('Codex blocker: an approved but EMPTY proposal is a successful no-op (no git apply failure)', xa.status === 0 && /empty/.test(out(xa)), out(xa)); }
 { const sf = join(dir, 'sf-answer'); mkdirSync(join(sf, 'private/cards'), { recursive: true }); const runS = (sc, ...a) => spawnSync('node', [join(S, sc), ...a], { cwd: sf, encoding: 'utf8' });
   runS('cards.mjs', 'record', '--id', 'sf-x', '--question', 'Keep sibling look?', '--options', 'Keep as sibling site (Recommended) :: same brand | Switch direction :: new look', '--answer', 'Switch direction', '--quote', 'switch it');
   const xs = runS('cards.mjs', 'same-family', '--card', 'sf-x', '--reason', 'testing'); t('Codex blocker: a "Switch direction" answer cannot become a same-family waiver', xs.status !== 0, out(xs)); }
@@ -456,7 +460,7 @@ r = run('state.mjs', 'show'); t('/smart-website with no argument: state show nam
   t('shipped chiropractor secretly redesigned (hero + radius changed) FAILS the drift check', x.status === 1 && /drifted|mismatch/.test(out(x)), out(x));
   wd2('private/LOOK.json', lkSave);
   x = runD('run-skill.mjs', 'smart-website', 'look-distinct', '--id', 'look-distinct', '--exec', 'node ' + JSON.stringify(join(S, 'check-distinct.mjs')) + ' --registry empty-reg.json', '--reads', 'DESIGN.md,private/LOOK.json', '--writes', 'docs/previous-looks.json');
-  t('look-distinct receipt with a substitute --registry is refused', x.status !== 0 && /no arguments|tests only/.test(out(x)), out(x));
+  t('look-distinct receipt with a substitute --registry is refused', x.status !== 0 && /no arguments|tests only|must run/.test(out(x)), out(x));
   mkdirSync(join(dd, 'scripts'), { recursive: true }); copyFileSync(join(S, 'check-distinct.mjs'), join(dd, 'scripts/check-distinct.mjs'));
   x = runD('run-skill.mjs', 'smart-website', 'look-distinct', '--id', 'look-distinct', '--exec', 'node scripts/check-distinct.mjs', '--reads', 'DESIGN.md,private/LOOK.json', '--writes', 'docs/previous-looks.json');
   t('Codex blocker: look-distinct run through a copy of the checker in the project (not the installed one) never yields a receipt', x.status !== 0, out(x));

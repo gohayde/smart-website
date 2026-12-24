@@ -86,7 +86,19 @@ const laterWriterById = (filePath, afterSeq, curHash, idRe) => {
   return receipts().some(r => r.status === 'ok' && !registryProblem(r) && idRe.test(r.id) && r.seq > afterSeq && (r.writes || []).some(w => normPath(w.path) === norm && w.sha256 === curHash));
 };
 // A :pass patch Hadi approved and that `cards.mjs apply --cmd <name>` applied is a recorded writer: apply.json keeps each touched file's sha256 right after the apply, so a hand edit made afterwards still fails.
-const approvedPatchWriter = (filePath, curHash) => { const ap = json('private/pass/applied.json'); const norm = normPath(filePath); return !!(ap && Array.isArray(ap.applied) && ap.applied.some(e => (e.files || []).some(f => normPath(f.path) === norm && f.sha256 === curHash))); };
+const approvedPatchWriter = (filePath, curHash) => {
+  const ap = json('private/pass/applied.json'); const norm = normPath(filePath);
+  if (!ap || !Array.isArray(ap.applied)) return false;
+  const dec = json('private/pass/decisions.json') || {};
+  return ap.applied.some(e => {
+    if (!(e.files || []).some(f => normPath(f.path) === norm && f.sha256 === curHash)) return false;
+    // The entry must belong to a real approved proposal: an apply decision on this exact patch, an authorising card, and the patch itself must touch this file.
+    const d = dec[e.cmd]; if (!d || d.decision !== 'apply' || d.sig !== e.sig) return false;
+    if (!d.auto) { const cf = json(`private/cards/${d.card}.json`); if (!cf || !cf.answer || !/^(apply|yes|approve)/i.test(String(cf.answer).trim().replace(/^[^a-z]+/i, '')) || cf.passSig !== e.sig) return false; }
+    const pt = ex(`private/pass/${e.cmd}.patch`) ? readFileSync(`private/pass/${e.cmd}.patch`, 'utf8') : '';
+    return [...pt.matchAll(/^\+\+\+ b\/(.+)$/gm)].some(m => normPath(m[1].trim()) === norm);
+  });
+};
 const laterDeclaredWriterMatches = (filePath, afterSeq, curHash) => laterWriterById(filePath, afterSeq, curHash, LATER_WRITER_ID) || approvedPatchWriter(filePath, curHash);
 // Commit of Home's approved Phase 9 export before pages-open: allows files changed by approved Home :pass patches
 // (which apply via git apply without a per-file write receipt) while still refusing any post-Home hand-edit.

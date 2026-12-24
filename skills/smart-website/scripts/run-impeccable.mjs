@@ -109,7 +109,7 @@ function snapshotBuiltDir(root) {
           const sm = attrStr.match(/\bstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
           if (sm) inlineStyles.push(`${r}#inline${ti++}:${normCss(sm[1] ?? sm[2] ?? '')}`);
           const hits = [];
-          for (const am of attrStr.matchAll(/\b(href|alt|title|aria-[a-z0-9-]+|action|method|formaction|formmethod|target|rel|type|name|required|disabled|role|for|autocomplete|pattern|minlength|maxlength|inputmode|on[a-z]+|data-[a-z0-9-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/gi)) {
+          for (const am of attrStr.matchAll(/\b(href|alt|title|aria-[a-z0-9-]+|action|method|formaction|formmethod|target|rel|type|name|required|disabled|role|for|autocomplete|pattern|minlength|maxlength|inputmode|novalidate|formnovalidate|enctype|accept|multiple|readonly|min|max|step|on[a-z]+|data-[a-z0-9-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/gi)) {
             const k = am[1].toLowerCase();
             let v = normWs(am[2] ?? am[3] ?? am[4] ?? '');
             if (k === 'href' && tag === 'link') v = normAssetPath(v);
@@ -178,7 +178,7 @@ async function shoot(tag) {
         const hit = [];
         for (const a of el.attributes) {
           const n = a.name.toLowerCase();
-          if (n === 'href' || n === 'alt' || n === 'title' || (n === 'src' && tg === 'script') || n.startsWith('aria-') || /^(action|method|formaction|formmethod|target|rel|type|name|required|disabled|role|for|autocomplete|pattern|minlength|maxlength|inputmode)$/.test(n) || n.startsWith('on') || n.startsWith('data-')) hit.push([n, ws(a.value)]);
+          if (n === 'href' || n === 'alt' || n === 'title' || (n === 'src' && tg === 'script') || n.startsWith('aria-') || /^(action|method|formaction|formmethod|target|rel|type|name|required|disabled|role|for|autocomplete|pattern|minlength|maxlength|inputmode|novalidate|formnovalidate|enctype|accept|multiple|readonly|min|max|step)$/.test(n) || n.startsWith('on') || n.startsWith('data-')) hit.push([n, ws(a.value)]);
         }
         if (hit.length) { hit.sort((x, y) => x[0].localeCompare(y[0])); attrs.push([tg, hit]); }
       }

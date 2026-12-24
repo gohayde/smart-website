@@ -110,6 +110,7 @@ if (cmd === 'record') {
   if (!dd.auto) { const cf = jr(`private/cards/${dd.card}.json`); if (!cf || !cf.answer || answerMeaning(cf.answer) !== 'apply' || cf.passSig !== dd.sig) die(`card ${dd.card} does not authorise applying ${c}`); }
   const patch = `private/pass/${c}.patch`; if (!existsSync(patch)) die(`${patch} is missing`);
   const names = [...new Set([...readFileSync(patch, 'utf8').matchAll(/^\+\+\+ b\/(.+)$/gm)].map(m => m[1].trim()))];
+  if (!readFileSync(patch, 'utf8').trim()) { console.log(`${c}: the proposal is empty (no change); nothing to apply`); process.exit(0); }
   const r = spawnSync('git', ['apply', patch], { encoding: 'utf8' }); if (r.status !== 0) die(`git apply failed: ${(r.stderr || r.stdout || '').trim().split('\n')[0]}`);
   const f = 'private/pass/applied.json'; const o = jr(f) || { applied: [] };
   o.applied.push({ cmd: c, card: dd.card || null, sig: dd.sig, at: new Date().toISOString(), files: names.filter(n => existsSync(n)).map(n => ({ path: n, sha256: createHash('sha256').update(readFileSync(n)).digest('hex') })) }); wj(f, o);
@@ -142,7 +143,7 @@ if (cmd === 'record') {
     const sfCf = sfCard ? jr(`private/cards/${sfCard}.json`) : null;
     const sfQuote = (flag('--quote') || (sfCf && sfCf.quote) || '').trim();
     if (!sfReason) die('--same-family needs --same-family-reason "<why>"');
-    if (!sfCf || !sfCf.answer || !/^(keep|same|sibling|yes|approve)/i.test(sfCf.answer)) die(`--same-family needs an answered approval card private/cards/${sfCard || '<id>'}.json`);
+    if (!sfCf || !sfCf.answer || !/sibling/i.test(sfCf.answer)) die(`--same-family needs an answered approval card private/cards/${sfCard || '<id>'}.json`);
     if (!sfQuote || /\b(hold|pause|don.t do anything|not yet)\b/i.test(sfQuote)) die('--same-family needs Hadi\'s recorded --quote "<his words>" (not a hold)');
     sameFamilyFields = { sameFamily: true, sameFamilyCard: sfCard, sameFamilyReason: sfReason, sameFamilyQuote: sfQuote };
   }
@@ -164,7 +165,7 @@ if (cmd === 'record') {
   if (!lk || !lk.id) die('private/LOOK.json is missing; record the look archetype first with cards.mjs look');
   if (!reason) die('--reason "<why the client wants a sibling look>" is required');
   const cf = cardId ? jr(`private/cards/${cardId}.json`) : null;
-  if (!cf || !cf.answer || !/^(keep|same|sibling|yes|approve)/i.test(cf.answer)) die(`no answered approval card private/cards/${cardId || '<id>'}.json`);
+  if (!cf || !cf.answer || !/sibling/i.test(cf.answer)) die(`no answered approval card private/cards/${cardId || '<id>'}.json`);
   const quote = (flag('--quote') || cf.quote || '').trim();
   if (!quote || /\b(hold|pause|don.t do anything|not yet)\b/i.test(quote)) die('same-family needs Hadi\'s recorded --quote "<his words>" (and not a hold)');
   lk.sameFamily = true; lk.sameFamilyCard = cardId; lk.sameFamilyReason = reason; lk.sameFamilyQuote = quote; lk.sameFamilyAt = new Date().toISOString();
