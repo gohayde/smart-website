@@ -78,9 +78,22 @@ const MUTABLE_RE = /^(src|dist|out|public|content)\//;
 // receipt and itself recorded the file's CURRENT sha256 (hand-edits and unregistered receipts still fail).
 const LATER_WRITER_ID = /^(website-pass|assets|build|impeccable-(design|craft|extract)-(home|pages|finish)|impeccable-(polish|harden|clarify)-finish)$/;
 const normPath = p => String(p).replace(/\\/g, '/');
-const laterDeclaredWriterMatches = (filePath, afterSeq, curHash) => {
+const laterWriterById = (filePath, afterSeq, curHash, idRe) => {
   const norm = normPath(filePath);
-  return receipts().some(r => r.status === 'ok' && !registryProblem(r) && LATER_WRITER_ID.test(r.id) && r.seq > afterSeq && (r.writes || []).some(w => normPath(w.path) === norm && w.sha256 === curHash));
+  return receipts().some(r => r.status === 'ok' && !registryProblem(r) && idRe.test(r.id) && r.seq > afterSeq && (r.writes || []).some(w => normPath(w.path) === norm && w.sha256 === curHash));
+};
+const laterDeclaredWriterMatches = (filePath, afterSeq, curHash) => laterWriterById(filePath, afterSeq, curHash, LATER_WRITER_ID);
+// Commit of Home's approved Phase 9 export before pages-open: allows files changed by approved Home :pass patches
+// (which apply via git apply without a per-file write receipt) while still refusing any post-Home hand-edit.
+const homeExportCommit = beforeAt => {
+  const e = readLog().filter(x => x.event === 'done' && x.phase === 9 && x.exportCommit && x.exportCommit !== 'no-git' && (!beforeAt || !x.at || Date.parse(x.at) <= beforeAt)).pop();
+  return e ? e.exportCommit : null;
+};
+const matchesHomeExport = (norm, beforeAt) => {
+  const rev = homeExportCommit(beforeAt);
+  if (!rev) return false;
+  if (spawnSync('git', ['cat-file', '-e', `${rev}:${norm}`], { encoding: 'utf8' }).status !== 0) return false;
+  return spawnSync('git', ['-c', 'core.filemode=false', 'diff', '--quiet', rev, '--', norm], { encoding: 'utf8' }).status === 0;
 };
 // Within phase 6 or 8, an earlier required writer's output may be overwritten by a later required writer of the same phase (e.g. design -> extract, polish -> harden -> clarify).
 const laterWriterExists = (filePath, afterSeq, reqIds) => {
@@ -93,15 +106,21 @@ const lastReopen = n => {
   return Number.isFinite(at) && at > 0 ? { at, note: e.note || '' } : null;
 };
 const HOME_KEEP = new Set(['impeccable-shape-home', 'impeccable-design-home', 'impeccable-extract-home']);
+const isKeepHome = (n, id, reopen) => n === 6 && !!reopen && reopen.note === 'pages-open' && HOME_KEEP.has(id);
+const receiptPredatesReopen = (n, id, r, reopen) => {
+  if (!reopen || isKeepHome(n, id, reopen)) return false;
+  const rAt = Date.parse(r.ended || r.started || '');
+  return !Number.isFinite(rAt) || rAt < reopen.at;
+};
 function verifyReceipts(n, { forEarlier = false } = {}) {
   const bad = []; const reqIds = new Set(required(n)); const reopen = lastReopen(n);
   for (const id of reqIds) {
     const r = latest(id);
     if (!r && badLatest(id)) { bad.push(`${badLatest(id)}; a receipt that does not match the registry does not count`); continue; }
     if (!r) { bad.push(`missing receipt "${id}" (node scripts/run-skill.mjs ... --id ${id}); a file existing is not proof the step ran`); continue; }
-    if (reopen && !(n === 6 && reopen.note === 'pages-open' && HOME_KEEP.has(id))) {
-      const rAt = Date.parse(r.ended || r.started || '');
-      if (!Number.isFinite(rAt) || rAt < reopen.at) { bad.push(`receipt "${id}" predates the phase ${n} reopen (${new Date(reopen.at).toISOString()}); re-run it for the reopened scope`); continue; }
+    const keepHome = isKeepHome(n, id, reopen);
+    if (receiptPredatesReopen(n, id, r, reopen)) {
+      bad.push(`receipt "${id}" predates the phase ${n} reopen (${new Date(reopen.at).toISOString()}); re-run it for the reopened scope`); continue;
     }
     for (const rd of r.reads || []) {
       const norm = normPath(rd.path);
@@ -112,6 +131,10 @@ function verifyReceipts(n, { forEarlier = false } = {}) {
           if (forEarlier && n >= 6 && MUTABLE_RE.test(norm)) continue;
           if (forEarlier && (n === 4 || n === 5) && MUTABLE_RE.test(norm) && laterDeclaredWriterMatches(norm, r.seq, cur)) continue;
           if (forEarlier && n === 5 && pagesOpened() && /^(SECTION-MAP\.json|RHYTHM\.md)$/.test(norm)) continue;
+          if (forEarlier && n === 5 && pagesOpened() && norm === 'SITEMAP.json' && laterWriterById(norm, r.seq, cur, /^sitemap-builder$/)) continue;
+          if (keepHome && MUTABLE_RE.test(norm) && (laterDeclaredWriterMatches(norm, r.seq, cur) || matchesHomeExport(norm, reopen.at))) continue;
+          if (keepHome && norm === 'SITEMAP.json' && laterWriterById(norm, r.seq, cur, /^sitemap-builder$/)) continue;
+          if (keepHome && /^(SECTION-MAP\.json|RHYTHM\.md)$/.test(norm) && laterWriterById(norm, r.seq, cur, /^website-pass$/)) continue;
           bad.push(`receipt "${id}": input ${rd.path} was edited after the check ran; run the check again`);
         }
       }
@@ -124,6 +147,7 @@ function verifyReceipts(n, { forEarlier = false } = {}) {
         if (cur !== w.sha256) {
           if (forEarlier && n >= 6 && MUTABLE_RE.test(norm)) continue;
           if (forEarlier && (n === 4 || n === 5) && MUTABLE_RE.test(norm) && laterDeclaredWriterMatches(norm, r.seq, cur)) continue;
+          if (keepHome && MUTABLE_RE.test(norm) && (laterDeclaredWriterMatches(norm, r.seq, cur) || matchesHomeExport(norm, reopen.at))) continue;
           if (!forEarlier && (n === 6 || n === 8) && MUTABLE_RE.test(norm) && laterWriterExists(norm, r.seq, reqIds)) continue;
           bad.push(`receipt "${id}": ${w.path} was edited after the receipt (hash differs). Re-run the owner skill, or make a new receipt with --reason "<why>"`);
         }
@@ -310,7 +334,8 @@ function verifyDone(i, e, { forEarlier = false } = {}) {
 if (cmd === 'status') {
   const m = doneMap(); const rc = receipts();
   for (let i = 0; i < NAMES.length; i++) {
-    const req = required(i); const have = req.filter(id => latest(id)).length; const e = m[i];
+    const req = required(i); const ro = lastReopen(i);
+    const have = req.filter(id => { const r = latest(id); return r && !receiptPredatesReopen(i, id, r, ro); }).length; const e = m[i];
     const tag = e ? (e.backfill && e.predates ? 'DONE*' : e.backfill ? RED('BACKFILLED, NOT VERIFIED') : 'DONE') : 'pending';
     console.log(`${tag.padEnd(e && e.backfill ? 36 : 7)} ${i}. ${NAMES[i]}  receipts ${have}/${req.length}${e && e.commit ? '  commit ' + e.commit : ''}${e && e.approved ? '  (approved: ' + e.approved + ')' : ''}${e && e.backfill ? RED('  backfill reason: ' + e.backfill) : ''}`);
   }

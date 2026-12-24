@@ -41,8 +41,8 @@ function facts() {
   // The command to run next. Gate 7 holds two commands: :score (the rounds) and then :pass (the nine proposals and their cards).
   const rc = existsSync('private/receipts') ? readdirSync('private/receipts').filter(f => /^\d+-.*\.json$/.test(f)).map(f => jr(join('private/receipts', f))).filter(r => r && r.status === 'ok').map(r => r.id) : [];
   const COMMANDS = ['setup', 'lane', 'research', 'style', 'plan', 'mock', 'home', 'score', 'finish', 'handoff'];
-  let nextCmd = next === -1 ? (/Scope:\s*full/i.test(sc) ? 'status (all gates done)' : 'pages (only after Hadi approves Home with the client\'s feedback)') : COMMANDS[next];
   const pagesOpen = /Scope:\s*full/i.test(sc) && log.some(e => e.event === 'pages-open');
+  let nextCmd = next === -1 ? (/Scope:\s*full/i.test(sc) ? 'status (all gates done)' : 'pages (only after Hadi approves Home with the client\'s feedback)') : (next === 6 && pagesOpen ? 'pages' : COMMANDS[next]);
   if (next === 7 && !pagesOpen && rc.some(i => /^score-\d+$/.test(i)) && !rc.includes('pass-decisions')) nextCmd = rc.includes('impeccable-critique-prepass') ? 'pass' : 'score (rounds), then pass';
   const wf = existsSync('WORKFLOW.md') ? readFileSync('WORKFLOW.md', 'utf8') : ''; const held = ((wf.match(/##\s*Held\s*\n([\s\S]*?)(\n##\s|$)/i) || [])[1] || '').split('\n').filter(l => /^\s*[-*]\s+\S/.test(l) && !/\[(done|dropped)\]/i.test(l)).map(l => l.replace(/^\s*[-*]\s+/, ''));
   const look = jr('private/LOOK.json');

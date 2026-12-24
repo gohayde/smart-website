@@ -1248,5 +1248,472 @@ r = run('state.mjs', 'show'); t('/smart-website with no argument: state show nam
   t('F23 cheat: stale pre-pages-open impeccable-polish-finish receipt is REFUSED on reopened gate 8', /receipt "impeccable-polish-finish" predates the phase 8 reopen/.test(out(x)), out(x));
 }
 
+// ================= 0.6.1 Ten-gate walk fixes round 3 (Findings 24-27 + full 0-9 -> pages-open -> reopened 4/6/7/8/9 regression) =================
+// 47. Full Gates 0..9 (zero backfills) -> pages-open -> reopened 4, 6 (/contact/), 7, 8, 9 + Findings 24, 25, 26, 27 + anti-cheat checks
+{
+  const w3 = join(dir, 'walk-pages-e2e');
+  for (const d of ['content', 'public/assets', 'src/styles', 'src/lib', 'src/layouts', 'src/pages', 'docs', 'private/mocks', 'private/export-shots', 'private/pass', 'private/stubs']) mkdirSync(join(w3, d), { recursive: true });
+  const runW = (sc, ...a) => spawnSync('node', [join(S, sc), ...a], { cwd: w3, encoding: 'utf8' });
+  const gW = (...a) => spawnSync('git', a, { cwd: w3, encoding: 'utf8' });
+  const ww = (f, txt) => { mkdirSync(dirname(join(w3, f)), { recursive: true }); writeFileSync(join(w3, f), txt); };
+  const nextSeqW = () => String(readdirSync(join(w3, 'private/receipts')).filter(f => /^\d+-/.test(f)).length + 1).padStart(3, '0');
+  const seedLighthouse = () => {
+    const seq = nextSeqW();
+    const now = new Date().toISOString();
+    ww(`private/receipts/${seq}-smart-website-lighthouse.json`, JSON.stringify({ id: 'lighthouse', seq: Number(seq), skill: 'smart-website', command: 'lighthouse', mode: 'exec', started: now, ended: now, reads: [], writes: [], status: 'ok', execCommand: 'npx lighthouse http://127.0.0.1:4000' }) + '\n');
+  };
+  // Local fixture stubs for external-browser/CLI checks so run-skill.mjs assigns real seq numbers and timestamps.
+  ww('private/stubs/check-tools.mjs', "import { mkdirSync, writeFileSync } from 'node:fs'; mkdirSync('private', { recursive: true }); writeFileSync('private/tools.json', JSON.stringify({ seats: { gemini: { ok: true, status: 'ok' }, codex: { ok: true, status: 'ok' } } }) + '\\n');\n");
+  ww('private/stubs/audit-page.mjs', "import { mkdirSync, writeFileSync } from 'node:fs'; const i = process.argv.indexOf('--out'); const d = i > -1 ? process.argv[i + 1] : 'private/audit-1'; mkdirSync(d + '/states', { recursive: true }); writeFileSync(d + '/report.json', JSON.stringify({ floor: { contrast: 'PASS' } }) + '\\n'); writeFileSync(d + '/states/hover.png', 'png');\n");
+  ww('private/stubs/check-rhythm.mjs', "console.log('rhythm ok');\n");
+  ww('private/stubs/check-buttons.mjs', "console.log('buttons ok');\n");
+
+  const hasGit = gW('init', '-q').status === 0;
+  if (hasGit) { gW('config', 'user.email', 'test@example.invalid'); gW('config', 'user.name', 'test'); }
+
+  // ---- Phase 0: Setup ----
+  ww('.gitignore', 'dist\nprivate\n');
+  ww('AGENTS.md', 'Stack: astro-static\nBuild output: dist\nBefore writing or changing any content, read docs/CLIENT-BRIEF.md. Never invent facts. Where sources disagree, the client\'s form wins.\n');
+  ww('CLAUDE.md', '@AGENTS.md\nBrief: docs/CLIENT-BRIEF.md\n');
+  ww('WORKFLOW.md', '# Workflow\nLane: scratch\nCouncil seats: codex ok, gemini ok\nPreview project: york-plumb.pages.dev\n## Go-live flip\nRemove noindex.\n## What we skipped and why\nNone.\n## Held\nNone.\n\n## Change log\n');
+  runW('state.mjs', 'init');
+  let x = runW('run-skill.mjs', 'smart-website', 'tool-check', '--id', 'tool-check', '--exec', 'node private/stubs/check-tools.mjs', '--writes', 'private/tools.json');
+  t('F24-27 walk: gate 0 tool-check receipt recorded', x.status === 0, out(x));
+  x = runW('gate.mjs', 'done', '0');
+  t('F24-27 walk: gate 0 closes cleanly', x.status === 0, out(x));
+
+  // ---- Phase 1: Lane ----
+  x = runW('run-skill.mjs', 'smart-website', 'lane', '--id', 'lane', '--exec', 'node ' + JSON.stringify(join(S, 'set-lane.mjs')) + ' scratch', '--writes', 'private/lane.txt');
+  t('F24-27 walk: gate 1 lane receipt recorded', x.status === 0, out(x));
+  x = runW('gate.mjs', 'done', '1', '--lane', 'scratch');
+  t('F24-27 walk: gate 1 closes cleanly', x.status === 0, out(x));
+
+  // ---- Phase 2: Research & Client Brief ----
+  ww('docs/CLIENT-BRIEF.md', [
+    '# Client Brief: York Valley Plumbing',
+    '### Q: Business name and location',
+    'York Valley Plumbing, family plumbers in York since 2012. Phone 01904 555 0140.',
+    '### Q: Hours',
+    'Monday to Friday 8:00am to 6:00pm. Closed Sunday.',
+    '### Q: Services and guide prices',
+    'Boiler repairs from £95, leak fixes from £85, and annual boiler servicing.',
+    '### Q: Preparation',
+    'Please have clear cupboard access ready before our visit.',
+    '### Q: Payment',
+    'We accept Visa and bank transfer.',
+  ].join('\n') + '\n');
+  ww('docs/onboarding.json', JSON.stringify({ business: 'York Valley Plumbing', city: 'York' }) + '\n');
+  ww('brief.md', [
+    '# Brief: York Valley Plumbing',
+    '## Business\nYork Valley Plumbing serves homeowners across York with heating and plumbing work since 2012 [src: L3]. ' + 'Reliable local engineers covering central York and surrounding villages. '.repeat(4),
+    '## Audience\nHomeowners and landlords in York needing prompt boiler repairs, leak detection and annual servicing. ' + 'Clear upfront guide prices without callout surprises. '.repeat(3),
+    '## Services\nBoiler repairs from £95, leak fixes from £85, annual boiler servicing [src: L7].',
+    '## Fees\nGuide prices start from £85 for leak fixes and £95 for boiler repairs [src: L7].',
+    '## Hours\nMonday to Friday 8:00am to 6:00pm, closed Sunday [src: L5].',
+    '## Main action\nGet a free quote by phone or online form.',
+    '## Constraints\nNo made-up reviews, no medical claims, static fast site.',
+    '## Assumptions\nNone.',
+  ].join('\n\n') + '\n');
+  ww('private/DIRECTION-BRIEF.md', '# Direction Brief\nHigh-contrast industrial trade site for York Valley Plumbing with clear phone CTA, upfront guide prices, clean section rhythm and readable mobile navigation. '.repeat(3) + '\n');
+  runW('run-skill.mjs', '--begin', 'smart-website', 'research-competitors', '--id', 'research-competitors');
+  ww('private/COMPETITORS.md', '# Competitors\n1. York Heat Co — dated table layout, slow mobile menu, hidden callout fees.\n2. Minster Boilers — stock photos, buried phone number, no guide prices.\n3. Ouse Plumbing — clean hero but broken contact form and tiny tap targets.\n');
+  runW('run-skill.mjs', 'smart-website', 'research-competitors', '--id', 'research-competitors', '--writes', 'private/COMPETITORS.md');
+  runW('cards.mjs', 'record', '--id', 'brief-end', '--question', 'Is this the end of the form?', '--options', 'Yes, that is all (Recommended) :: lock brief | No, more coming :: wait', '--answer', 'Yes, that is all');
+  runW('run-skill.mjs', 'smart-website', 'brief-form', '--id', 'brief-form', '--exec', 'node ' + JSON.stringify(join(S, 'check-brief.mjs')) + ' --form', '--reads', 'docs/CLIENT-BRIEF.md', '--writes', 'private/brief-form.json');
+  x = runW('gate.mjs', 'done', '2');
+  t('F24-27 walk: gate 2 closes cleanly', x.status === 0, out(x));
+
+  // ---- Phase 3: Style & Look ----
+  runW('run-skill.mjs', '--begin', 'impeccable', 'init', '--id', 'impeccable-init-style');
+  ww('PRODUCT.md', '# Product: York Valley Plumbing\nFast static website for York homeowners needing boiler repairs and leak fixes, built with clear guide prices, direct phone CTA and verified brief facts. '.repeat(2) + '\n');
+  runW('run-skill.mjs', 'impeccable', 'init', '--id', 'impeccable-init-style', '--writes', 'PRODUCT.md', '--ran-by', 'gemini');
+  runW('run-skill.mjs', '--begin', 'impeccable', 'shape', '--id', 'impeccable-shape-site');
+  ww('private/style-sheet.html', '<!doctype html><html><body><h1>York Valley Plumbing Style Sheet</h1><p>Electric Loud palette and Saira/Barlow type scale.</p>' + '<span>swatch</span>'.repeat(40) + '</body></html>\n');
+  runW('run-skill.mjs', 'impeccable', 'shape', '--id', 'impeccable-shape-site', '--writes', 'private/style-sheet.html', '--ran-by', 'gemini');
+  runW('run-skill.mjs', '--begin', 'smart-website', 'style-sheet-image', '--id', 'style-sheet-image');
+  ww('private/style-sheet.png', 'PNG' + '0'.repeat(1200));
+  runW('run-skill.mjs', 'smart-website', 'style-sheet-image', '--id', 'style-sheet-image', '--writes', 'private/style-sheet.png');
+  runW('cards.mjs', 'record', '--id', 'look-york', '--question', 'Which look fits York Valley Plumbing best?', '--options', 'Electric Loud (Recommended) :: bold purple/orange/teal trade look | Industrial Bold :: charcoal steel | Modern Minimal :: clean white', '--answer', 'Electric Loud');
+  runW('cards.mjs', 'look', '--archetype', 'electric-loud', '--card', 'look-york', '--accent-hue', '#14B8A6', '--radius', '16px', '--hero-shape', 'full-bleed-illustration', '--neutral-temp', 'saturated');
+  runW('run-skill.mjs', '--begin', 'impeccable', 'document', '--id', 'impeccable-document-style');
+  ww('DESIGN.md', [
+    '---',
+    'name: York Valley Plumbing',
+    'default-surface: paper',
+    'tokens:',
+    '  --s-purple: "#2B1454"',
+    '  --s-purple-text: "#FFFFFF"',
+    '  --s-purple-muted: "#D4C6F0"',
+    '  --s-purple-border: "#4C2B87"',
+    '  --s-purple-accent: "#F97316"',
+    '  --s-teal: "#14B8A6"',
+    '  --s-teal-text: "#0B1D1B"',
+    '  --s-teal-muted: "#1E4540"',
+    '  --s-teal-border: "#0D8A7C"',
+    '  --s-teal-accent: "#2B1454"',
+    '  --s-paper: "#FAF8FF"',
+    '  --s-paper-text: "#1A102B"',
+    '  --s-paper-muted: "#56496E"',
+    '  --s-paper-border: "#DDD4F0"',
+    '  --s-paper-accent: "#14B8A6"',
+    '  --font-display: "Saira, sans-serif"',
+    '  --font-body: "Barlow, sans-serif"',
+    '  --radius-surface: "16px"',
+    '  --radius-control: "12px"',
+    '  --container: "1240px"',
+    '  --space-1: "8px"',
+    '  --space-4: "96px"',
+    '---',
+    '# Design System: York Valley Plumbing',
+    'One card component: illustrated badge, title, 2 lines, single action.',
+  ].join('\n') + '\n');
+  runW('run-skill.mjs', 'impeccable', 'document', '--id', 'impeccable-document-style', '--writes', 'DESIGN.md', '--ran-by', 'gemini');
+  runW('run-skill.mjs', 'smart-website', 'look-distinct', '--id', 'look-distinct', '--exec', 'node ' + JSON.stringify(join(S, 'check-distinct.mjs')) + ' --project york-plumb', '--reads', 'DESIGN.md,private/LOOK.json', '--writes', 'docs/previous-looks.json');
+  x = runW('gate.mjs', 'done', '3', '--approved', 'style-v1', '--approved-quote', 'approve style v1');
+  t('F24-27 walk: gate 3 closes cleanly', x.status === 0, out(x));
+
+  // ---- Phase 4: Plan (Home-first) ----
+  const allNaW = ['who/name', 'who/credentials', 'who/years', 'who/story', 'who/photo', 'who/different', 'what/services', 'what/visit', 'what/for-whom', 'what/duration', 'what/cost', 'what/bring', 'proof/reviews', 'proof/rating', 'proof/associations', 'reach/cta', 'reach/phone', 'reach/whatsapp', 'reach/hours', 'reach/response-time', 'reach/parking-arrival', 'where/address', 'where/map', 'where/directions', 'where/landmarks', 'where/area-served', 'questions/faq', 'questions/payment', 'questions/insurance', 'questions/first-visit-steps', 'legal/privacy', 'legal/terms', 'legal/regulator'];
+  ww('private/content-na.json', JSON.stringify(Object.fromEntries(allNaW.map(k => [k, 'na']))));
+  ww('SCOPE.md', '# Scope\nScope: home-first\nTrade: plumbing\nCity: York\nMain action: Get a free quote\nGoals: fast static site with clear guide prices.\n');
+  runW('run-skill.mjs', '--begin', 'smart-website', 'sitemap-builder', '--id', 'sitemap-builder');
+  ww('SITEMAP.json', JSON.stringify({ pages: [{ slug: '/', layout: 'home', in_scope: true, sections: [{ id: 'hero' }, { id: 'footer' }] }, { slug: '/contact/', layout: 'contact', in_scope: false, sections: [{ id: 'contact-hero' }, { id: 'contact-form' }] }, { slug: '/boilers/', layout: 'service', in_scope: false, sections: [{ id: 'boilers-hero' }] }] }, null, 2) + '\n');
+  runW('run-skill.mjs', 'smart-website', 'sitemap-builder', '--id', 'sitemap-builder', '--writes', 'SITEMAP.json');
+  runW('run-skill.mjs', '--begin', 'smart-website', 'website-pass', '--id', 'website-pass');
+  ww('content/site.json', JSON.stringify({ name: 'York Valley Plumbing', phone: '01904 555 0140', hours: 'Monday to Friday 8:00am to 6:00pm. Closed Sunday.', payment: 'Visa and bank transfer' }, null, 2) + '\n');
+  ww('content/home.json', JSON.stringify({ headline: 'York Valley Plumbing in York since 2012', copy: 'Boiler repairs from £95 and leak fixes from £85. Clear cupboard access ready before our visit.' }, null, 2) + '\n');
+  ww('SECTION-MAP.json', JSON.stringify({ routes: { home: [{ section_id: 'hero', component: 'Hero', variant: 'a', source: 'new', mobile: 'stack', surface: 'purple', word_budget: 40, elements: ['h1', 'p', 'cta'], visitor_question: 'what' }, { section_id: 'footer', component: 'Footer', variant: 'a', source: 'new', mobile: 'stack', surface: 'paper', word_budget: 30, elements: ['nav'], visitor_question: 'book' }] } }, null, 2) + '\n');
+  ww('RHYTHM.md', 'Rhythm edges: open purple, close paper\n| page | section_id | surface | note |\n| --- | --- | --- | --- |\n| home | hero | purple | open |\n| home | footer | paper | close |\n');
+  ww('private/REQUIRED-SECTIONS.md', 'Sticky CTA: Get a free quote\nDirections: n/a - mobile engineers\nSigned off: yes\n');
+  runW('run-skill.mjs', 'smart-website', 'website-pass', '--id', 'website-pass', '--writes', 'content/site.json,content/home.json,SECTION-MAP.json,RHYTHM.md,private/REQUIRED-SECTIONS.md');
+  runW('run-skill.mjs', 'smart-website', 'rhythm', '--id', 'rhythm', '--exec', 'node ' + JSON.stringify(join(S, 'check-cohesion.mjs')) + ' rhythm', '--reads', 'RHYTHM.md');
+  runW('run-skill.mjs', 'smart-website', 'content-check', '--id', 'content-check', '--exec', 'node ' + JSON.stringify(join(S, 'check-content.mjs')) + ' --src content', '--reads', 'content/site.json,content/home.json', '--writes', 'private/content-check.json');
+  x = runW('gate.mjs', 'done', '4');
+  t('F24-27 walk: gate 4 closes cleanly', x.status === 0, out(x));
+
+  // ---- Phase 5: Mocks & Assets ----
+  runW('run-skill.mjs', 'smart-website', 'brief-check-mock', '--id', 'brief-check-mock', '--exec', 'node ' + JSON.stringify(join(S, 'check-brief.mjs')) + ' --src content --stage mock', '--reads', 'docs/CLIENT-BRIEF.md,content/site.json,content/home.json', '--writes', 'private/brief-check-mock.json');
+  runW('run-skill.mjs', '--begin', 'smart-website', 'assets', '--id', 'assets');
+  ww('public/assets/hero.svg', '<svg viewBox="0 0 100 100"><rect width="100" height="100"/></svg>\n');
+  ww('private/ASSET-MANIFEST.json', JSON.stringify({ assets: [] }) + '\n');
+  runW('run-skill.mjs', 'smart-website', 'assets', '--id', 'assets', '--reads', 'SECTION-MAP.json', '--writes', 'private/ASSET-MANIFEST.json,public/assets/hero.svg');
+  runW('run-skill.mjs', '--begin', 'smart-website', 'mock-images', '--id', 'mock-images');
+  ww('private/CUT-LOG.md', 'Cut extra carousel and redundant promo banner from the Home layout.\n');
+  ww('private/rhythm-strip.png', 'png');
+  ww('private/mocks/home-v1-1440.png', 'png1440');
+  ww('private/mocks/home-v1-390.png', 'png390');
+  runW('run-skill.mjs', 'smart-website', 'mock-images', '--id', 'mock-images', '--reads', 'RHYTHM.md,SECTION-MAP.json,content/home.json', '--writes', 'private/CUT-LOG.md,private/rhythm-strip.png,private/mocks/home-v1-1440.png,private/mocks/home-v1-390.png');
+  runW('run-skill.mjs', '--begin', 'smart-website', 'approval', '--id', 'approval');
+  runW('cards.mjs', 'record', '--id', 'mock-approval', '--question', 'Approve the Home mock?', '--options', 'Approve (Recommended) :: lock mocks | Revise :: redo', '--answer', 'Approve');
+  runW('run-skill.mjs', 'smart-website', 'approval', '--id', 'approval', '--writes', 'private/cards/mock-approval.json');
+  x = runW('gate.mjs', 'done', '5', '--approved', 'mock-v1', '--approved-quote', 'looks great');
+  t('F24-27 walk: gate 5 closes cleanly', x.status === 0, out(x));
+
+  // Verify Finding 27 baseline: before pages-open, phase 6 open prints /smart-website:home
+  x = runW('state.mjs', 'show');
+  t('F27 baseline: before pages-open, open phase 6 prints Next command: /smart-website:home', /Next command: \/smart-website:home\b/.test(out(x)), out(x));
+
+  // ---- Phase 6: Build Home ----
+  ww('package.json', JSON.stringify({ name: 'york-plumb', scripts: { build: 'node build.mjs' } }, null, 2) + '\n');
+  ww('build.mjs', [
+    "import { existsSync, mkdirSync, readFileSync, writeFileSync, cpSync } from 'node:fs';",
+    "mkdirSync('dist/assets', { recursive: true });",
+    "const site = JSON.parse(readFileSync('content/site.json', 'utf8'));",
+    "const home = JSON.parse(readFileSync('content/home.json', 'utf8'));",
+    "const nav = existsSync('src/pages/contact.astro') ? '<a href=\"/\">Home</a> <a href=\"/contact/\">Contact</a>' : '<a href=\"/\">Home</a>';",
+    "writeFileSync('dist/index.html', `<!doctype html><html><body><nav>${nav}</nav><h1>${home.headline}</h1><p>${home.copy}</p><p>${site.phone} ${site.hours} ${site.payment}</p></body></html>`);",
+    "if (existsSync('src/pages/contact.astro') && existsSync('content/contact.json')) {",
+    "  const c = JSON.parse(readFileSync('content/contact.json', 'utf8'));",
+    "  mkdirSync('dist/contact', { recursive: true });",
+    "  writeFileSync('dist/contact/index.html', `<!doctype html><html><body><nav>${nav}</nav><h1>${c.headline}</h1><p>${c.copy}</p><p>${site.phone} ${site.hours}</p></body></html>`);",
+    "}",
+    "cpSync('public/assets/hero.svg', 'dist/assets/hero.svg');",
+  ].join('\n') + '\n');
+  runW('run-skill.mjs', '--begin', 'impeccable', 'shape', '--id', 'impeccable-shape-home');
+  ww('private/SHAPE-home.md', '# Shape Home\nHero + Footer.\n');
+  runW('run-skill.mjs', 'impeccable', 'shape', '--id', 'impeccable-shape-home', '--reads', 'DESIGN.md,SITEMAP.json,SECTION-MAP.json,RHYTHM.md,content/home.json', '--writes', 'private/SHAPE-home.md', '--ran-by', 'gemini');
+  runW('run-skill.mjs', '--begin', 'impeccable', 'design', '--id', 'impeccable-design-home');
+  ww('src/styles/site.css', 'body { background: var(--s-paper); color: var(--s-paper-text); font-family: var(--font-body); }\n');
+  ww('src/lib/pass-touched.css', '.pass-marker { margin: var(--space-1); }\n');
+  ww('src/layouts/Base.astro', '<html><body><slot /></body></html>\n');
+  ww('src/pages/index.astro', '<main><h1>York Valley Plumbing</h1></main>\n');
+  runW('run-skill.mjs', 'impeccable', 'design', '--id', 'impeccable-design-home', '--reads', 'DESIGN.md,SECTION-MAP.json,RHYTHM.md,content/site.json,content/home.json,private/SHAPE-home.md', '--writes', 'src/styles/site.css,src/lib/pass-touched.css,src/layouts/Base.astro,src/pages/index.astro', '--ran-by', 'gemini');
+  runW('run-skill.mjs', '--begin', 'impeccable', 'extract', '--id', 'impeccable-extract-home');
+  ww('src/styles/tokens.css', ':root { --s-purple: #2b1454; --s-purple-text: #ffffff; --s-purple-muted: #d4c6f0; --s-purple-border: #4c2b87; --s-purple-accent: #f97316; --s-teal: #14b8a6; --s-teal-text: #0b1d1b; --s-teal-muted: #1e4540; --s-teal-border: #0d8a7c; --s-teal-accent: #2b1454; --s-paper: #faf8ff; --s-paper-text: #1a102b; --s-paper-muted: #56496e; --s-paper-border: #ddd4f0; --s-paper-accent: #14b8a6; --font-display: Saira, sans-serif; --font-body: Barlow, sans-serif; --radius-surface: 16px; --radius-control: 12px; --container: 1240px; --space-1: 8px; --space-4: 96px; }\n');
+  runW('run-skill.mjs', 'impeccable', 'extract', '--id', 'impeccable-extract-home', '--reads', 'DESIGN.md,src/styles/site.css', '--writes', 'src/styles/tokens.css', '--ran-by', 'gemini');
+  runW('run-skill.mjs', 'smart-website', 'build', '--id', 'build', '--exec', 'npm run build', '--writes', 'dist/index.html');
+  runW('run-skill.mjs', 'smart-website', 'lint-tokens', '--id', 'lint-tokens', '--exec', 'node ' + JSON.stringify(join(S, 'lint-tokens.mjs')));
+  x = runW('gate.mjs', 'done', '6');
+  t('F24-27 walk: gate 6 (Home) closes cleanly', x.status === 0, out(x));
+
+  // ---- Phase 7: Score + :pass (Home) ----
+  const scoreOk = 'Cohesion colour rhythm | 9 | ok\nCohesion spacing | 9 | ok\nCohesion type | 9 | ok\nCohesion card consistency | 9 | ok\nCohesion state coverage | 9 | ok\n';
+  runW('run-skill.mjs', 'smart-website', 'audit-page-1', '--id', 'audit-page-1', '--exec', 'node private/stubs/audit-page.mjs --out private/audit-1', '--writes', 'private/audit-1/report.json');
+  runW('run-skill.mjs', '--begin', 'impeccable', 'detect', '--id', 'detect-1');
+  ww('private/detect-1.json', JSON.stringify({ findings: [] }) + '\n');
+  runW('run-skill.mjs', 'impeccable', 'detect', '--id', 'detect-1', '--writes', 'private/detect-1.json', '--ran-by', 'gemini');
+  runW('run-skill.mjs', '--begin', 'impeccable', 'critique', '--id', 'critique-1');
+  ww('private/critique-1.md', '# Critique 1\nLooks clean.\n');
+  runW('run-skill.mjs', 'impeccable', 'critique', '--id', 'critique-1', '--writes', 'private/critique-1.md', '--ran-by', 'gemini');
+  runW('run-skill.mjs', '--begin', 'smart-website', 'score-1', '--id', 'score-1');
+  ww('private/score-1.md', scoreOk);
+  runW('run-skill.mjs', 'smart-website', 'score-1', '--id', 'score-1', '--writes', 'private/score-1.md');
+  runW('run-skill.mjs', 'smart-website', 'check-rhythm-1', '--id', 'check-rhythm-1', '--exec', 'node private/stubs/check-rhythm.mjs');
+  runW('run-skill.mjs', 'smart-website', 'check-buttons-1', '--id', 'check-buttons-1', '--exec', 'node private/stubs/check-buttons.mjs');
+  runW('run-skill.mjs', 'smart-website', 'lint-tokens-1', '--id', 'lint-tokens-1', '--exec', 'node ' + JSON.stringify(join(S, 'lint-tokens.mjs')));
+  runW('run-skill.mjs', 'smart-website', 'check-links-1', '--id', 'check-links-1', '--exec', 'node ' + JSON.stringify(join(S, 'check-links.mjs')), '--writes', 'private/check-links.json');
+  runW('run-skill.mjs', 'smart-website', 'brief-check-prepass', '--id', 'brief-check-prepass', '--exec', 'node ' + JSON.stringify(join(S, 'check-brief.mjs')) + ' --src dist --stage prepass', '--writes', 'private/brief-check-prepass.json');
+  for (const pre of ['critique', 'detect', 'audit']) {
+    runW('run-skill.mjs', '--begin', 'impeccable', pre, '--id', `impeccable-${pre}-prepass`);
+    ww(`private/prepass-${pre}.md`, `ok ${pre}\n`);
+    runW('run-skill.mjs', 'impeccable', pre, '--id', `impeccable-${pre}-prepass`, '--writes', `private/prepass-${pre}.md`, '--ran-by', 'gemini');
+  }
+  const passCmds = ['typeset', 'layout', 'colorize', 'animate', 'delight', 'distill', 'adapt', 'optimize', 'polish'];
+  for (const pc of passCmds) {
+    runW('run-skill.mjs', '--begin', 'impeccable', pc, '--id', `impeccable-${pc}-pass`);
+    ww(`private/pass/${pc}.patch`, '');
+    ww(`private/pass/${pc}-before.png`, 'png');
+    ww(`private/pass/${pc}-after.png`, 'png');
+    ww(`private/pass/${pc}.json`, JSON.stringify({ command: pc, visible: false, noChange: true, samePictures: true, touchesContent: false, files: [] }) + '\n');
+    runW('run-skill.mjs', 'impeccable', pc, '--id', `impeccable-${pc}-pass`, '--writes', `private/pass/${pc}.patch,private/pass/${pc}-before.png,private/pass/${pc}-after.png,private/pass/${pc}.json`, '--ran-by', 'gemini');
+    runW('cards.mjs', 'decision', '--cmd', pc, '--decision', 'apply', '--auto');
+  }
+  runW('run-skill.mjs', 'smart-website', 'pass-decisions', '--id', 'pass-decisions', '--exec', 'node ' + JSON.stringify(join(S, 'cards.mjs')) + ' check-pass', '--writes', 'private/pass/decisions-check.json');
+  // Simulate an applied :pass patch to src/lib/pass-touched.css (not rewritten by Phase 8, shipped in Home's Phase 9 export)
+  ww('src/lib/pass-touched.css', '.pass-marker { margin: var(--space-1); padding: var(--space-1); }\n');
+  x = runW('gate.mjs', 'done', '7');
+  t('F24-27 walk: gate 7 (Home + :pass) closes cleanly', x.status === 0, out(x));
+
+  // ---- Phase 8: Finish (Home) — polish edits public/assets & site.css, harden edits Base/index, clarify edits content/home.json & site.json ----
+  runW('run-skill.mjs', '--begin', 'impeccable', 'polish', '--id', 'impeccable-polish-finish');
+  ww('public/assets/hero.svg', '<svg width="100" height="100" viewBox="0 0 100 100"><rect width="100" height="100"/></svg>\n');
+  ww('src/styles/site.css', 'body { background: var(--s-paper); color: var(--s-paper-text); font-family: var(--font-body); margin: 0; }\n');
+  runW('run-skill.mjs', 'impeccable', 'polish', '--id', 'impeccable-polish-finish', '--writes', 'public/assets/hero.svg,src/styles/site.css', '--ran-by', 'gemini');
+  runW('run-skill.mjs', '--begin', 'impeccable', 'harden', '--id', 'impeccable-harden-finish');
+  ww('src/layouts/Base.astro', '<!doctype html><html lang="en"><body><slot /></body></html>\n');
+  ww('src/pages/index.astro', '<main><h1>York Valley Plumbing</h1><p>Hardened</p></main>\n');
+  runW('run-skill.mjs', 'impeccable', 'harden', '--id', 'impeccable-harden-finish', '--writes', 'src/layouts/Base.astro,src/pages/index.astro', '--ran-by', 'gemini');
+  runW('run-skill.mjs', '--begin', 'impeccable', 'clarify', '--id', 'impeccable-clarify-finish');
+  ww('content/home.json', JSON.stringify({ headline: 'York Valley Plumbing in York since 2012', copy: 'Boiler repairs from £95, leak fixes from £85. Please have clear cupboard access ready before our visit.' }, null, 2) + '\n');
+  ww('content/site.json', JSON.stringify({ name: 'York Valley Plumbing', phone: '01904 555 0140', hours: 'Monday to Friday 8:00am to 6:00pm. Closed Sunday.', payment: 'Visa and bank transfer.' }, null, 2) + '\n');
+  ww('src/pages/index.astro', '<main><h1>York Valley Plumbing</h1><p>Clarified</p></main>\n');
+  runW('run-skill.mjs', 'impeccable', 'clarify', '--id', 'impeccable-clarify-finish', '--writes', 'content/home.json,content/site.json,src/pages/index.astro', '--ran-by', 'gemini');
+  spawnSync('node', ['build.mjs'], { cwd: w3, encoding: 'utf8' });
+  runW('run-skill.mjs', 'smart-website', 'brief-check-clarify', '--id', 'brief-check-clarify', '--exec', 'node ' + JSON.stringify(join(S, 'check-brief.mjs')) + ' --src dist --stage clarify', '--writes', 'private/brief-check-clarify.json');
+  runW('run-skill.mjs', 'smart-website', 'lint-tokens-final', '--id', 'lint-tokens-final', '--exec', 'node ' + JSON.stringify(join(S, 'lint-tokens.mjs')));
+  runW('run-skill.mjs', 'smart-website', 'check-links-final', '--id', 'check-links-final', '--exec', 'node ' + JSON.stringify(join(S, 'check-links.mjs')) + ' --out private/check-links-final.json', '--writes', 'private/check-links-final.json');
+  runW('run-skill.mjs', '--begin', 'smart-website', 'checker', '--id', 'checker');
+  ww('private/checker.md', 'pass\n');
+  runW('run-skill.mjs', 'smart-website', 'checker', '--id', 'checker', '--writes', 'private/checker.md');
+  seedLighthouse();
+  runW('run-skill.mjs', '--begin', 'smart-website', 'contact-test', '--id', 'contact-test');
+  ww('private/contact-test.json', '{"ok":true}\n');
+  runW('run-skill.mjs', 'smart-website', 'contact-test', '--id', 'contact-test', '--writes', 'private/contact-test.json');
+  if (hasGit) {
+    gW('add', '-A'); gW('commit', '-q', '-m', 'home finish');
+    x = runW('export-site.mjs');
+    t('F24-27 walk: Home clean-checkout export succeeds', x.status === 0, out(x));
+    ww('private/export-shots/home-1440.png', 'png');
+    runW('run-skill.mjs', 'smart-website', 'export', '--id', 'export', '--exec', 'node ' + JSON.stringify(join(S, 'export-site.mjs')) + ' --record-checks --check checker=pass --check leftoverSweep=pass --check localSearch=pass --check lighthouse=pass --check contactRoute=pass', '--writes', 'private/EXPORT.json');
+    x = runW('gate.mjs', 'done', '8');
+    t('F24-27 walk: gate 8 (Home) closes cleanly', x.status === 0, out(x));
+
+    // ---- Phase 9: Handoff (Home) ----
+    ww('HANDOFF.md', '# Handoff\n## Accepted findings\nNone.\n## Assumptions\nNone.\n## Open client items\nNone.\n## Skipped or backfilled\nNone.\n' + 'Home page ready for review. '.repeat(10) + '\n');
+    ww('docs/HANDOFF-MESSAGE.md', 'Your York Valley Plumbing Home page is ready to review. Please let us know if the copy and prices look right.\n');
+    runW('run-skill.mjs', '--begin', 'smart-website', 'handoff', '--id', 'handoff');
+    ww('private/handoff-done.txt', 'ok\n');
+    runW('run-skill.mjs', 'smart-website', 'handoff', '--id', 'handoff', '--writes', 'HANDOFF.md,docs/HANDOFF-MESSAGE.md,private/handoff-done.txt');
+    runW('run-skill.mjs', 'smart-website', 'brief-check-handoff', '--id', 'brief-check-handoff', '--exec', 'node ' + JSON.stringify(join(S, 'check-brief.mjs')) + ' --src private/export --stage handoff', '--writes', 'private/brief-check-handoff.json');
+    runW('run-skill.mjs', 'smart-website', 'brief-coverage', '--id', 'brief-coverage', '--exec', 'node ' + JSON.stringify(join(S, 'check-brief.mjs')) + ' --coverage --src private/export --stage coverage --out private/brief-coverage.json', '--writes', 'private/brief-coverage.json');
+    runW('run-skill.mjs', 'smart-website', 'content-check-final', '--id', 'content-check-final', '--exec', 'node ' + JSON.stringify(join(S, 'check-content.mjs')) + ' --src private/export --out private/content-check-final.json', '--writes', 'private/content-check-final.json');
+    gW('add', 'HANDOFF.md', 'docs/HANDOFF-MESSAGE.md', 'WORKFLOW.md'); gW('commit', '-q', '-m', 'home handoff');
+    x = runW('gate.mjs', 'done', '9', '--approved', 'home-export-1', '--approved-quote', 'Home approved');
+    t('F24-27 walk: gate 9 (Home) closes cleanly', x.status === 0, out(x));
+
+    // ---- pages-open ----
+    x = runW('gate.mjs', 'pages-open', '--approved-quote', 'Home approved with client feedback', '--feedback', 'Add contact page next');
+    t('F24-27 walk: pages-open succeeds cleanly', x.status === 0, out(x));
+
+    // Finding 26: gate.mjs status must NOT count stale pre-reopen receipts on reopened phases 4, 6 (except HOME_KEEP 3), 7, 8, 9
+    x = runW('gate.mjs', 'status');
+    const stAfterOpen = out(x);
+    t('F26: gate.mjs status does not count stale pre-reopen receipts after pages-open (4: 0/4, 6: 3/6, 7: 0/9, 8: 0/10, 9: 0/4)',
+      /pending\s+4\..*receipts 0\/4/.test(stAfterOpen) &&
+      /pending\s+6\..*receipts 3\/6/.test(stAfterOpen) &&
+      /pending\s+7\..*receipts 0\/9/.test(stAfterOpen) &&
+      /pending\s+8\..*receipts 0\/10/.test(stAfterOpen) &&
+      /pending\s+9\..*receipts 0\/4/.test(stAfterOpen),
+      stAfterOpen);
+
+    // Finding 27: right after pages-open, phase 4 is open -> /smart-website:plan
+    x = runW('state.mjs', 'show');
+    t('F27: right after pages-open (phase 4 open), state.mjs prints Next command: /smart-website:plan', /Next command: \/smart-website:plan\b/.test(out(x)), out(x));
+
+    // ---- Reopened Phase 4: Plan /contact/ ----
+    runW('run-skill.mjs', '--begin', 'smart-website', 'sitemap-builder', '--id', 'sitemap-builder');
+    ww('SITEMAP.json', JSON.stringify({ pages: [{ slug: '/', layout: 'home', in_scope: true, sections: [{ id: 'hero' }, { id: 'footer' }] }, { slug: '/contact/', layout: 'contact', in_scope: true, sections: [{ id: 'contact-hero' }, { id: 'contact-form' }] }, { slug: '/boilers/', layout: 'service', in_scope: false, sections: [{ id: 'boilers-hero' }] }] }, null, 2) + '\n');
+    runW('run-skill.mjs', 'smart-website', 'sitemap-builder', '--id', 'sitemap-builder', '--writes', 'SITEMAP.json', '--reason', 'Add /contact/ after pages-open');
+    runW('run-skill.mjs', '--begin', 'smart-website', 'website-pass', '--id', 'website-pass');
+    ww('content/site.json', JSON.stringify({ name: 'York Valley Plumbing', phone: '01904 555 0140', hours: 'Monday to Friday 8:00am to 6:00pm. Closed Sunday.', payment: 'Visa and bank transfer.', nav: ['/', '/contact/'] }, null, 2) + '\n');
+    ww('content/contact.json', JSON.stringify({ headline: 'Contact York Valley Plumbing', copy: 'Call 01904 555 0140 Monday to Friday 8:00am to 6:00pm.' }, null, 2) + '\n');
+    ww('SECTION-MAP.json', JSON.stringify({ routes: { home: [{ section_id: 'hero', component: 'Hero', variant: 'a', source: 'new', mobile: 'stack', surface: 'purple', word_budget: 40, elements: ['h1', 'p', 'cta'], visitor_question: 'what' }, { section_id: 'footer', component: 'Footer', variant: 'a', source: 'new', mobile: 'stack', surface: 'paper', word_budget: 30, elements: ['nav'], visitor_question: 'book' }], contact: [{ section_id: 'contact-hero', component: 'ContactHero', variant: 'a', source: 'new', mobile: 'stack', surface: 'purple', word_budget: 25, elements: ['h1'], visitor_question: 'what' }, { section_id: 'contact-form', component: 'ContactForm', variant: 'a', source: 'new', mobile: 'stack', surface: 'paper', word_budget: 35, elements: ['h2', 'form'], visitor_question: 'book' }] } }, null, 2) + '\n');
+    ww('RHYTHM.md', 'Rhythm edges: open purple, close paper\n| page | section_id | surface | note |\n| --- | --- | --- | --- |\n| home | hero | purple | open |\n| home | footer | paper | close |\n| contact | contact-hero | purple | open |\n| contact | contact-form | paper | close |\n');
+    runW('run-skill.mjs', 'smart-website', 'website-pass', '--id', 'website-pass', '--writes', 'content/site.json,content/contact.json,SECTION-MAP.json,RHYTHM.md', '--reason', 'Plan /contact/ after pages-open');
+    runW('run-skill.mjs', 'smart-website', 'rhythm', '--id', 'rhythm', '--exec', 'node ' + JSON.stringify(join(S, 'check-cohesion.mjs')) + ' rhythm', '--reads', 'RHYTHM.md');
+    runW('run-skill.mjs', 'smart-website', 'content-check', '--id', 'content-check', '--exec', 'node ' + JSON.stringify(join(S, 'check-content.mjs')) + ' --src content', '--reads', 'content/site.json,content/home.json,content/contact.json', '--writes', 'private/content-check.json', '--reason', 'Re-check content with /contact/');
+    x = runW('gate.mjs', 'done', '4');
+    t('F24-27 walk: reopened gate 4 closes cleanly for /contact/', x.status === 0, out(x));
+
+    // Finding 26 (with /contact/ added to SITEMAP): gate 6 status shows 3/7 (HOME_KEEP only, NOT stale build/lint-tokens)
+    x = runW('gate.mjs', 'status');
+    t('F26: after reopened gate 4 adds /contact/, gate 6 status shows 3/7 (HOME_KEEP only)', /DONE\s+4\..*receipts 4\/4/.test(out(x)) && /pending\s+6\..*receipts 3\/7/.test(out(x)), out(x));
+
+    // Finding 27: phase 6 open after pages-open -> /smart-website:pages (not :home)
+    x = runW('state.mjs', 'show');
+    t('F27: after pages-open + reopened gate 4, state.mjs prints Next command: /smart-website:pages', /Next command: \/smart-website:pages\b/.test(out(x)) && !/Next command: \/smart-website:home\b/.test(out(x)), out(x));
+
+    // Finding 24: check 6 and guard build stay OPEN because Home's Phase 8 polish/clarify receipts remain valid (phaseDone(6, atIso))
+    x = runW('gate.mjs', 'check', '6');
+    t('F24: gate.mjs check 6 OPENS after pages-open (Home Phase 8 polish/clarify receipts stay valid)', x.status === 0 && /GATE OPEN/.test(out(x)), out(x));
+    x = runW('gate.mjs', 'guard', 'build');
+    t('F24: gate.mjs guard build OPENS after pages-open (Home Phase 8 polish/clarify receipts stay valid)', x.status === 0 && /guard build open/.test(out(x)), out(x));
+
+    // Finding 24 anti-cheat: running a NEW home:true command (polish-finish) BEFORE reopened gate 6 closes is still REFUSED
+    runW('run-skill.mjs', '--begin', 'impeccable', 'polish', '--id', 'impeccable-polish-finish');
+    ww('public/assets/hero.svg', '<svg width="100" height="100" viewBox="0 0 100 100"><rect width="100" height="100"/><circle r="1"/></svg>\n');
+    x = runW('run-skill.mjs', 'impeccable', 'polish', '--id', 'impeccable-polish-finish', '--writes', 'public/assets/hero.svg', '--ran-by', 'gemini', '--reason', 'premature polish');
+    t('F24 cheat: new impeccable-polish-finish while gate 6 is reopened is REFUSED by registry', x.status !== 0 && /gate 6 is not done/.test(out(x)), out(x));
+    // Restore Home's polished hero.svg and clean pending file
+    ww('public/assets/hero.svg', '<svg width="100" height="100" viewBox="0 0 100 100"><rect width="100" height="100"/></svg>\n');
+    rmSync(join(w3, 'private/receipts/.pending-impeccable-polish-finish.json'), { force: true });
+
+    // ---- Reopened Phase 6: Build /contact/ ----
+    runW('run-skill.mjs', '--begin', 'impeccable', 'shape', '--id', 'impeccable-shape-contact');
+    ww('private/SHAPE-contact.md', '# Shape Contact\nContact form and phone details.\n');
+    runW('run-skill.mjs', 'impeccable', 'shape', '--id', 'impeccable-shape-contact', '--reads', 'DESIGN.md,SITEMAP.json,SECTION-MAP.json,RHYTHM.md,content/contact.json', '--writes', 'private/SHAPE-contact.md', '--ran-by', 'gemini');
+    runW('run-skill.mjs', '--begin', 'impeccable', 'design', '--id', 'impeccable-design-pages');
+    ww('src/pages/contact.astro', '<main><h1>Contact York Valley Plumbing</h1></main>\n');
+    ww('src/layouts/Base.astro', '<!doctype html><html lang="en"><body><nav><a href="/">Home</a><a href="/contact/">Contact</a></nav><slot /></body></html>\n');
+    runW('run-skill.mjs', 'impeccable', 'design', '--id', 'impeccable-design-pages', '--reads', 'DESIGN.md,SECTION-MAP.json,content/contact.json,private/SHAPE-contact.md', '--writes', 'src/pages/contact.astro,src/layouts/Base.astro', '--ran-by', 'gemini');
+    runW('run-skill.mjs', 'smart-website', 'build', '--id', 'build', '--exec', 'npm run build', '--writes', 'dist/index.html,dist/contact/index.html', '--reason', 'Build Home and /contact/');
+    runW('run-skill.mjs', 'smart-website', 'lint-tokens', '--id', 'lint-tokens', '--exec', 'node ' + JSON.stringify(join(S, 'lint-tokens.mjs')));
+
+    // Finding 25 anti-cheat A: hand-edit content/home.json without a receipt -> done 6 & check 6 & guard build MUST FAIL
+    const cleanHomeJson = readFileSync(join(w3, 'content/home.json'), 'utf8');
+    ww('content/home.json', JSON.stringify({ headline: 'CHEAT HAND EDIT', copy: 'Tampered without receipt.' }) + '\n');
+    x = runW('gate.mjs', 'done', '6');
+    t('F25 cheat A: hand-editing content/home.json after reopen FAILS done 6', x.status === 1 && /content\/home\.json/.test(out(x)), out(x));
+    x = runW('gate.mjs', 'guard', 'build');
+    t('F25 cheat A: hand-editing content/home.json after reopen FAILS guard build', x.status === 1 && /content\/home\.json/.test(out(x)), out(x));
+    ww('content/home.json', cleanHomeJson);
+
+    // Finding 25 anti-cheat B: hand-edit src/pages/index.astro (a HOME_KEEP output never touched by reopened Phase 6) -> done 6 MUST FAIL
+    const cleanHomeAstro = readFileSync(join(w3, 'src/pages/index.astro'), 'utf8');
+    ww('src/pages/index.astro', '<main><h1>CHEAT TAMPER HOME ASTRO</h1></main>\n');
+    x = runW('gate.mjs', 'done', '6');
+    t('F25 cheat B: hand-editing src/pages/index.astro without a receipt FAILS done 6', x.status === 1 && /impeccable-design-home.*src\/pages\/index\.astro/.test(out(x)), out(x));
+    ww('src/pages/index.astro', cleanHomeAstro);
+
+    // Finding 25 anti-cheat C: hand-edit src/lib/pass-touched.css (differs from Home exportCommit) -> done 6 MUST FAIL
+    const cleanPassCss = readFileSync(join(w3, 'src/lib/pass-touched.css'), 'utf8');
+    ww('src/lib/pass-touched.css', '.pass-marker { margin: 999px; }\n');
+    x = runW('gate.mjs', 'done', '6');
+    t('F25 cheat C: hand-editing :pass-modified file after Home export FAILS done 6', x.status === 1 && /impeccable-design-home.*src\/lib\/pass-touched\.css/.test(out(x)), out(x));
+    ww('src/lib/pass-touched.css', cleanPassCss);
+
+    // Finding 25 anti-cheat D: hand-edit SITEMAP.json after reopened sitemap-builder -> done 6 MUST FAIL
+    const cleanSitemap = readFileSync(join(w3, 'SITEMAP.json'), 'utf8');
+    ww('SITEMAP.json', cleanSitemap.replace('boilers-hero', 'boilers-tampered'));
+    x = runW('gate.mjs', 'done', '6');
+    t('F25 cheat D: hand-editing SITEMAP.json without a new sitemap-builder receipt FAILS done 6', x.status === 1 && /SITEMAP\.json/.test(out(x)), out(x));
+    ww('SITEMAP.json', cleanSitemap);
+
+    // Finding 25 honest close: HOME_KEEP accepts Phase 4 sitemap/website-pass updates, Phase 8 polish/harden/clarify updates, Phase 7 :pass export commit, and Phase 6 design-pages updates
+    x = runW('gate.mjs', 'done', '6');
+    t('F25: reopened gate 6 CLOSES cleanly with HOME_KEEP receipts preserved and /contact/ built', x.status === 0 && /logged: phase 6/.test(out(x)), out(x));
+
+    // ---- Reopened Phase 7: Score Round 2 (no :pass needed) ----
+    x = runW('gate.mjs', 'check', '7');
+    t('F24-27 walk: reopened gate 7 opens cleanly', x.status === 0, out(x));
+    runW('run-skill.mjs', 'smart-website', 'audit-page-2', '--id', 'audit-page-2', '--exec', 'node private/stubs/audit-page.mjs --out private/audit-2', '--writes', 'private/audit-2/report.json');
+    runW('run-skill.mjs', '--begin', 'impeccable', 'detect', '--id', 'detect-2');
+    ww('private/detect-2.json', JSON.stringify({ findings: [] }) + '\n');
+    runW('run-skill.mjs', 'impeccable', 'detect', '--id', 'detect-2', '--writes', 'private/detect-2.json', '--ran-by', 'gemini');
+    runW('run-skill.mjs', '--begin', 'impeccable', 'critique', '--id', 'critique-2');
+    ww('private/critique-2.md', '# Critique 2\nContact page matches Home.\n');
+    runW('run-skill.mjs', 'impeccable', 'critique', '--id', 'critique-2', '--writes', 'private/critique-2.md', '--ran-by', 'gemini');
+    runW('run-skill.mjs', '--begin', 'smart-website', 'score-2', '--id', 'score-2');
+    ww('private/score-2.md', scoreOk);
+    runW('run-skill.mjs', 'smart-website', 'score-2', '--id', 'score-2', '--writes', 'private/score-2.md');
+    runW('run-skill.mjs', 'smart-website', 'check-rhythm-2', '--id', 'check-rhythm-2', '--exec', 'node private/stubs/check-rhythm.mjs');
+    runW('run-skill.mjs', 'smart-website', 'check-buttons-2', '--id', 'check-buttons-2', '--exec', 'node private/stubs/check-buttons.mjs');
+    runW('run-skill.mjs', 'smart-website', 'lint-tokens-2', '--id', 'lint-tokens-2', '--exec', 'node ' + JSON.stringify(join(S, 'lint-tokens.mjs')));
+    runW('run-skill.mjs', 'smart-website', 'check-links-2', '--id', 'check-links-2', '--exec', 'node ' + JSON.stringify(join(S, 'check-links.mjs')) + ' --out private/check-links-2.json', '--writes', 'private/check-links-2.json');
+    runW('run-skill.mjs', 'smart-website', 'brief-check-prepass', '--id', 'brief-check-prepass', '--exec', 'node ' + JSON.stringify(join(S, 'check-brief.mjs')) + ' --src dist --stage prepass', '--writes', 'private/brief-check-prepass.json', '--reason', 'Re-check brief with /contact/');
+    x = runW('gate.mjs', 'done', '7');
+    t('F24-27 walk: reopened gate 7 closes cleanly for /contact/ without re-running :pass', x.status === 0, out(x));
+
+    // ---- Reopened Phase 8: Finish (Home + /contact/) ----
+    x = runW('gate.mjs', 'check', '8');
+    t('F24-27 walk: reopened gate 8 opens cleanly', x.status === 0, out(x));
+    runW('run-skill.mjs', '--begin', 'impeccable', 'polish', '--id', 'impeccable-polish-finish');
+    ww('src/styles/site.css', 'body { background: var(--s-paper); color: var(--s-paper-text); font-family: var(--font-body); margin: 0; padding: 0; }\n');
+    runW('run-skill.mjs', 'impeccable', 'polish', '--id', 'impeccable-polish-finish', '--writes', 'src/styles/site.css', '--ran-by', 'gemini', '--reason', 'Polish /contact/ styles');
+    runW('run-skill.mjs', '--begin', 'impeccable', 'harden', '--id', 'impeccable-harden-finish');
+    ww('src/pages/contact.astro', '<main><h1>Contact York Valley Plumbing</h1><p>Hardened form</p></main>\n');
+    runW('run-skill.mjs', 'impeccable', 'harden', '--id', 'impeccable-harden-finish', '--writes', 'src/pages/contact.astro', '--ran-by', 'gemini', '--reason', 'Harden /contact/');
+    runW('run-skill.mjs', '--begin', 'impeccable', 'clarify', '--id', 'impeccable-clarify-finish');
+    ww('content/contact.json', JSON.stringify({ headline: 'Contact York Valley Plumbing in York', copy: 'Call 01904 555 0140 Monday to Friday 8:00am to 6:00pm.' }, null, 2) + '\n');
+    runW('run-skill.mjs', 'impeccable', 'clarify', '--id', 'impeccable-clarify-finish', '--writes', 'content/contact.json', '--ran-by', 'gemini', '--reason', 'Clarify /contact/ copy');
+    spawnSync('node', ['build.mjs'], { cwd: w3, encoding: 'utf8' });
+    runW('run-skill.mjs', 'smart-website', 'brief-check-clarify', '--id', 'brief-check-clarify', '--exec', 'node ' + JSON.stringify(join(S, 'check-brief.mjs')) + ' --src dist --stage clarify', '--writes', 'private/brief-check-clarify.json', '--reason', 'Clarify brief check with /contact/');
+    runW('run-skill.mjs', 'smart-website', 'lint-tokens-final', '--id', 'lint-tokens-final', '--exec', 'node ' + JSON.stringify(join(S, 'lint-tokens.mjs')));
+    runW('run-skill.mjs', 'smart-website', 'check-links-final', '--id', 'check-links-final', '--exec', 'node ' + JSON.stringify(join(S, 'check-links.mjs')) + ' --out private/check-links-final.json', '--writes', 'private/check-links-final.json', '--reason', 'Final links with /contact/');
+    runW('run-skill.mjs', '--begin', 'smart-website', 'checker', '--id', 'checker');
+    ww('private/checker.md', 'pass with contact\n');
+    runW('run-skill.mjs', 'smart-website', 'checker', '--id', 'checker', '--writes', 'private/checker.md', '--reason', 'Re-check with /contact/');
+    seedLighthouse();
+    runW('run-skill.mjs', '--begin', 'smart-website', 'contact-test', '--id', 'contact-test');
+    ww('private/contact-test.json', '{"ok":true,"page":"/contact/"}\n');
+    runW('run-skill.mjs', 'smart-website', 'contact-test', '--id', 'contact-test', '--writes', 'private/contact-test.json', '--reason', 'Test /contact/ form');
+    gW('add', '-A'); gW('commit', '-q', '-m', 'pages contact finish');
+    x = runW('export-site.mjs');
+    const exp2 = existsSync(join(w3, 'private/EXPORT.json')) ? JSON.parse(readFileSync(join(w3, 'private/EXPORT.json'), 'utf8')) : null;
+    t('F24-27 walk: reopened clean-checkout export includes both / and /contact/', x.status === 0 && exp2 && exp2.routes.includes('index.html') && exp2.routes.includes('contact/index.html'), out(x) + JSON.stringify(exp2));
+    ww('private/export-shots/contact-1440.png', 'png');
+    runW('run-skill.mjs', 'smart-website', 'export', '--id', 'export', '--exec', 'node ' + JSON.stringify(join(S, 'export-site.mjs')) + ' --record-checks --check checker=pass --check leftoverSweep=pass --check localSearch=pass --check lighthouse=pass --check contactRoute=pass', '--writes', 'private/EXPORT.json', '--reason', 'Record checks for Home + /contact/ export');
+    x = runW('gate.mjs', 'done', '8');
+    t('F24-27 walk: reopened gate 8 closes cleanly', x.status === 0, out(x));
+
+    // ---- Reopened Phase 9: Handoff (Home + /contact/) ----
+    x = runW('gate.mjs', 'check', '9');
+    t('F24-27 walk: reopened gate 9 opens cleanly', x.status === 0, out(x));
+    ww('HANDOFF.md', '# Handoff (Home + Contact)\n## Accepted findings\nNone.\n## Assumptions\nNone.\n## Open client items\nNone.\n## Skipped or backfilled\nNone.\n' + 'Home and Contact pages ready for review. '.repeat(8) + '\n');
+    ww('docs/HANDOFF-MESSAGE.md', 'Your York Valley Plumbing Home and Contact pages are ready to review. Please let us know if everything looks right.\n');
+    runW('run-skill.mjs', '--begin', 'smart-website', 'handoff', '--id', 'handoff');
+    ww('private/handoff-done.txt', 'ok pages\n');
+    runW('run-skill.mjs', 'smart-website', 'handoff', '--id', 'handoff', '--writes', 'HANDOFF.md,docs/HANDOFF-MESSAGE.md,private/handoff-done.txt', '--reason', 'Handoff with /contact/');
+    runW('run-skill.mjs', 'smart-website', 'brief-check-handoff', '--id', 'brief-check-handoff', '--exec', 'node ' + JSON.stringify(join(S, 'check-brief.mjs')) + ' --src private/export --stage handoff', '--writes', 'private/brief-check-handoff.json', '--reason', 'Brief check with /contact/');
+    runW('run-skill.mjs', 'smart-website', 'brief-coverage', '--id', 'brief-coverage', '--exec', 'node ' + JSON.stringify(join(S, 'check-brief.mjs')) + ' --coverage --src private/export --stage coverage --out private/brief-coverage.json', '--writes', 'private/brief-coverage.json', '--reason', 'Coverage check with /contact/');
+    runW('run-skill.mjs', 'smart-website', 'content-check-final', '--id', 'content-check-final', '--exec', 'node ' + JSON.stringify(join(S, 'check-content.mjs')) + ' --src private/export --out private/content-check-final.json', '--writes', 'private/content-check-final.json', '--reason', 'Content check with /contact/');
+    gW('add', 'HANDOFF.md', 'docs/HANDOFF-MESSAGE.md', 'WORKFLOW.md'); gW('commit', '-q', '-m', 'pages contact handoff');
+    x = runW('gate.mjs', 'done', '9', '--approved', 'pages-export-2', '--approved-quote', 'Home and contact approved');
+    t('F24-27 walk: reopened gate 9 closes cleanly', x.status === 0, out(x));
+
+    x = runW('gate.mjs', 'guard', 'merge');
+    t('F24-27 walk: gate.mjs guard merge OPENS after full 0-9 + pages-open + reopened 4/6/7/8/9 walk', x.status === 0 && /guard merge open/.test(out(x)), out(x));
+    x = runW('gate.mjs', 'export-check');
+    t('F24-27 walk: gate.mjs export-check PASSES on the final Home + /contact/ export', x.status === 0, out(x));
+    x = runW('state.mjs', 'show');
+    t('F24-27 walk: state.mjs show reports all gates done after reopened gate 9', /Next command: \/smart-website:status \(all gates done\)/.test(out(x)), out(x));
+
+    // Post-reopen cheat: hand-edit content/home.json after closing gate 9 -> guard merge MUST FAIL
+    ww('content/home.json', JSON.stringify({ headline: 'POST-9 CHEAT', copy: 'Tampered after gate 9.' }) + '\n');
+    x = runW('gate.mjs', 'guard', 'merge');
+    t('F24-27 cheat: hand-editing content/home.json after reopened gate 9 FAILS guard merge', x.status === 1 && /content\/home\.json/.test(out(x)), out(x));
+  }
+}
+
 rmSync(dir, { recursive: true, force: true });
 console.log(fails ? `\n${fails} expectation(s) failed` : '\nall selftests passed'); process.exit(fails ? 1 : 0);
