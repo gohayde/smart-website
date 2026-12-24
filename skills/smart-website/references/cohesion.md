@@ -3,11 +3,12 @@
 Why: a site can follow the reference and still feel like separate pieces. Boxes butted against bands with a different background, the FAQ and CTA used another dark than the rest, hero items and cards each followed their own alignment, one accordion item looked wrong because only the default state was checked, and Hadi had to say "remove the BS". These rules make the same mistake impossible to repeat. They are checked by scripts, not by memory.
 
 ## A. Rhythm and surfaces (phase 3 and 4)
-1. **Surface tokens only.** `DESIGN.md` defines five surfaces: `--s-dark`, `--s-light`, `--s-tint`, `--s-band`, `--s-image`. Each has its own text, border and accent colour (`--s-dark-text`, `--s-dark-border`, `--s-dark-accent`, and so on). Section CSS never contains a raw hex colour. `node scripts/check-cohesion.mjs tokens` fails the build step if it does.
-2. **`RHYTHM.md`** (phase 4, next to `SECTION-MAP.json`): a table `| page | section_id | surface | note |` with one row for every section of every page, including header and footer. Rules (checked by `check-cohesion.mjs rhythm`):
-   - No two dark sections touch.
-   - A band sits between two light/tint sections, or between light and dark. Never two bands, never a band at the page edge.
-   - Opening and closing surface is a project choice written in `RHYTHM.md` as `Rhythm edges: ...` (default free); `check-rhythm.mjs` enforces only what is declared.
+1. **Surface tokens only (flexible per brand).** `DESIGN.md` `tokens:` defines at least THREE `--s-<name>` surfaces tailored to the brand (for example `--s-ink`, `--s-sun`, `--s-paper`, or `--s-purple`, `--s-orange`, `--s-paper`), each with `--s-<name>-text`, `--s-<name>-muted`, `--s-<name>-border`, and `--s-<name>-accent`, plus a `default-surface: <name>` key naming the default page surface. The legacy five names (`--s-dark`, `--s-light`, `--s-tint`, `--s-band`, `--s-image`) and legacy `colors:` schemas remain accepted so clinical-calm builds keep working unchanged. Section CSS never contains a raw hex colour outside `:root` / `@theme`. `node scripts/check-cohesion.mjs tokens` fails the build step if it does.
+2. **`RHYTHM.md`** (phase 4, next to `SECTION-MAP.json`): a table `| page | section_id | surface | note |` with one row for every section of every page, including header and footer. Rules (checked by `check-cohesion.mjs rhythm` and `check-rhythm.mjs`):
+   - Every surface in `RHYTHM.md` and `SECTION-MAP.json` must be one of the surfaces defined in `DESIGN.md`.
+   - No two adjacent sections share the same dark non-default surface (and in legacy five-surface mode, no two `dark` sections touch).
+   - If a `band` surface is used, it sits between contrasting sections — never two bands touching and never at the page edge.
+   - Opening and closing surface is a project choice written in `RHYTHM.md` as `Rhythm edges: open <name>, close <name>` (default free); `check-rhythm.mjs` enforces only what is declared.
    - Every section in `SECTION-MAP.json` has a row.
 3. **Picture first.** Make `private/rhythm-strip.png`: one coloured block per section in order, labelled with the section name, at the real surface colours. Hadi approves this picture with the mocks (phase 5). He never reads `RHYTHM.md`.
 4. **Reference rhythm.** In the reference lane `BREAKDOWN.md` has a "Rhythm" part: the reference's surface order and the exact band colour it uses where. Copy the logic, not only the look.

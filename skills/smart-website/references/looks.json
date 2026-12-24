@@ -1,0 +1,287 @@
+{
+  "version": 1,
+  "note": "Look archetypes chosen BEFORE fonts and colours in /smart-website:style. Every example font pair uses real Fontsource packages and avoids the SKILL.md banned list (Inter, Geist, Poppins, Space Grotesk, Plus Jakarta Sans, Manrope, DM Sans, Outfit, Sora, Instrument Serif). Client-mandated font exceptions live in the project's CONTEXT.md and DESIGN.md.",
+  "enums": {
+    "tone": ["calm", "loud"],
+    "displayFontClass": ["serif", "grotesque", "condensed-caps", "rounded", "slab", "mono"],
+    "neutralTemperature": ["warm", "cool", "neutral", "dark", "saturated"],
+    "radius": ["0", "small", "large", "pill"],
+    "heroShapes": ["split", "full-bleed-illustration", "full-bleed-photo", "centered-type", "type-only", "asymmetric"],
+    "imagery": ["photo", "illustration", "mascot+icons", "mixed"]
+  },
+  "archetypes": [
+    {
+      "id": "clinical-calm",
+      "name": "Clinical Calm",
+      "tone": "calm",
+      "trades": [
+        "chiropractor",
+        "clinic",
+        "physiotherapy",
+        "osteopath",
+        "dental",
+        "medical",
+        "psychology",
+        "optometry",
+        "podiatry",
+        "dermatology"
+      ],
+      "displayFontClass": "serif",
+      "exampleFontPairs": [
+        { "display": "Newsreader", "body": "Work Sans" },
+        { "display": "Fraunces", "body": "Public Sans" },
+        { "display": "Source Serif 4", "body": "IBM Plex Sans" }
+      ],
+      "accentFamilies": ["coral", "teal", "sage", "cerulean"],
+      "neutralTemperature": "cool",
+      "radius": "0",
+      "heroShapes": ["split", "full-bleed-photo", "asymmetric"],
+      "surfaceRhythm": "Pale cool neutral page with crisp white cards, deep brand anchor bands, soft tint callouts, and one reserved action accent (legacy five-surface rhythm works cleanly here).",
+      "imagery": "photo",
+      "feel": "Calm, trustworthy, unhurried clinical authority with clear credentials, real treatment-room photography, and generous breathing room."
+    },
+    {
+      "id": "editorial-warm",
+      "name": "Editorial Warm",
+      "tone": "calm",
+      "trades": [
+        "architecture",
+        "interior-design",
+        "law",
+        "boutique-hotel",
+        "salon",
+        "bakery",
+        "consultancy",
+        "real-estate",
+        "wedding",
+        "hospitality"
+      ],
+      "displayFontClass": "serif",
+      "exampleFontPairs": [
+        { "display": "Fraunces", "body": "Source Sans 3" },
+        { "display": "Playfair Display", "body": "Nunito Sans" },
+        { "display": "Cormorant Garamond", "body": "Work Sans" }
+      ],
+      "accentFamilies": ["terracotta", "ochre", "burgundy", "forest"],
+      "neutralTemperature": "warm",
+      "radius": "small",
+      "heroShapes": ["split", "asymmetric", "full-bleed-photo", "centered-type"],
+      "surfaceRhythm": "Warm cream or stone page alternating with tactile tinted panels and deep espresso or slate anchors.",
+      "imagery": "photo",
+      "feel": "Magazine-grade warmth: tactile paper tones, expressive serif headlines, editorial crops, and unhurried pacing."
+    },
+    {
+      "id": "industrial-bold",
+      "name": "Industrial Bold",
+      "tone": "loud",
+      "trades": [
+        "roofing",
+        "builders",
+        "plumbing",
+        "hvac",
+        "paving",
+        "concrete",
+        "fencing",
+        "scaffolding",
+        "demolition",
+        "garage-doors",
+        "construction",
+        "tree-surgery"
+      ],
+      "displayFontClass": "condensed-caps",
+      "exampleFontPairs": [
+        { "display": "Barlow Condensed", "body": "Public Sans" },
+        { "display": "Oswald", "body": "Work Sans" },
+        { "display": "Saira Condensed", "body": "Source Sans 3" }
+      ],
+      "accentFamilies": ["amber", "orange", "red", "yellow", "cobalt"],
+      "neutralTemperature": "dark",
+      "radius": "small",
+      "heroShapes": ["full-bleed-photo", "asymmetric", "type-only", "split"],
+      "surfaceRhythm": "Heavy charcoal or steel dark sections alternating with bright utilitarian light steel and high-visibility safety-accent bands.",
+      "imagery": "mixed",
+      "feel": "Heavyweight trade authority: uppercase condensed headlines, high-contrast jobsite photos, and unmistakable phone and quote triggers."
+    },
+    {
+      "id": "electric-loud",
+      "name": "Electric Loud",
+      "tone": "loud",
+      "trades": [
+        "electrician",
+        "solar",
+        "ev-charger",
+        "pest-control",
+        "locksmith",
+        "towing",
+        "junk-removal",
+        "pressure-washing",
+        "auto-detailing",
+        "handyman",
+        "plumbing",
+        "hvac"
+      ],
+      "displayFontClass": "condensed-caps",
+      "exampleFontPairs": [
+        { "display": "Saira", "body": "Barlow" },
+        { "display": "Saira Condensed", "body": "Nunito Sans" },
+        { "display": "Teko", "body": "Work Sans" }
+      ],
+      "accentFamilies": ["orange", "purple", "teal", "lime", "cyan"],
+      "neutralTemperature": "saturated",
+      "radius": "large",
+      "heroShapes": ["full-bleed-illustration", "centered-type", "asymmetric", "split"],
+      "surfaceRhythm": "Saturated full-colour brand sections (deep brand primary, punchy secondary, crisp light breaks) led by a mascot logo and consistent custom illustrated icons.",
+      "imagery": "mascot+icons",
+      "feel": "Unapologetically loud and brand-led: saturated full-colour sections, heavy condensed caps, mascot logo, custom illustrated icons, and illustrated scene hero art."
+    },
+    {
+      "id": "rustic-craft",
+      "name": "Rustic Craft",
+      "tone": "calm",
+      "trades": [
+        "carpentry",
+        "joinery",
+        "landscaping",
+        "coffee-roaster",
+        "butcher",
+        "florist",
+        "timber",
+        "farm-shop",
+        "brewery",
+        "roofing",
+        "masonry"
+      ],
+      "displayFontClass": "slab",
+      "exampleFontPairs": [
+        { "display": "Bitter", "body": "Source Sans 3" },
+        { "display": "Zilla Slab", "body": "Karla" },
+        { "display": "Arvo", "body": "Public Sans" }
+      ],
+      "accentFamilies": ["rust", "forest", "copper", "mustard"],
+      "neutralTemperature": "warm",
+      "radius": "small",
+      "heroShapes": ["full-bleed-photo", "split", "centered-type"],
+      "surfaceRhythm": "Earthy parchment and linen surfaces anchored by deep pine, bark, or cast-iron sections with tactile close-up craft imagery.",
+      "imagery": "photo",
+      "feel": "Honest workshop craft: sturdy slab display type, natural timber-and-linen colours, and hands-at-work photography."
+    },
+    {
+      "id": "modern-minimal",
+      "name": "Modern Minimal",
+      "tone": "calm",
+      "trades": [
+        "accounting",
+        "saas",
+        "agency",
+        "engineering",
+        "it-support",
+        "coworking",
+        "optician",
+        "studio",
+        "consulting",
+        "dental"
+      ],
+      "displayFontClass": "grotesque",
+      "exampleFontPairs": [
+        { "display": "Bricolage Grotesque", "body": "IBM Plex Sans" },
+        { "display": "Archivo", "body": "Work Sans" },
+        { "display": "Syne", "body": "Public Sans" }
+      ],
+      "accentFamilies": ["cobalt", "emerald", "vermilion", "indigo"],
+      "neutralTemperature": "neutral",
+      "radius": "0",
+      "heroShapes": ["type-only", "asymmetric", "split", "centered-type"],
+      "surfaceRhythm": "Stark white and cool neutral grey surfaces punctuated by sharp ink sections and a single surgical accent.",
+      "imagery": "mixed",
+      "feel": "Sharp architectural clarity: neo-grotesque type, tight grid discipline, zero ornament, and razor-clean contrast."
+    },
+    {
+      "id": "bright-playful",
+      "name": "Bright Playful",
+      "tone": "loud",
+      "trades": [
+        "pet-grooming",
+        "vet",
+        "kids-dentist",
+        "daycare",
+        "cleaning",
+        "moving",
+        "tutoring",
+        "dessert-shop",
+        "party-hire",
+        "pool-care",
+        "dog-walking"
+      ],
+      "displayFontClass": "rounded",
+      "exampleFontPairs": [
+        { "display": "Fredoka", "body": "Nunito Sans" },
+        { "display": "Baloo 2", "body": "Karla" },
+        { "display": "Quicksand", "body": "Work Sans" }
+      ],
+      "accentFamilies": ["sunflower", "coral", "sky", "mint", "magenta"],
+      "neutralTemperature": "warm",
+      "radius": "pill",
+      "heroShapes": ["full-bleed-illustration", "split", "centered-type"],
+      "surfaceRhythm": "Sunny warm-cream and bright brand-colour blocks with pill buttons, chunky rounded cards, and friendly character or icon art.",
+      "imagery": "mascot+icons",
+      "feel": "Upbeat neighbourhood energy: friendly rounded display type, pill buttons, joyful colour blocks, and cohesive custom illustrations."
+    },
+    {
+      "id": "luxury-dark",
+      "name": "Luxury Dark",
+      "tone": "calm",
+      "trades": [
+        "cosmetic-clinic",
+        "medspa",
+        "jeweller",
+        "fine-dining",
+        "luxury-detailing",
+        "private-security",
+        "chauffeur",
+        "architectural-lighting",
+        "watches"
+      ],
+      "displayFontClass": "serif",
+      "exampleFontPairs": [
+        { "display": "Cormorant Garamond", "body": "IBM Plex Sans" },
+        { "display": "Bodoni Moda", "body": "Work Sans" },
+        { "display": "Playfair Display", "body": "Karla" }
+      ],
+      "accentFamilies": ["gold", "champagne", "crimson", "emerald"],
+      "neutralTemperature": "dark",
+      "radius": "0",
+      "heroShapes": ["full-bleed-photo", "centered-type", "asymmetric"],
+      "surfaceRhythm": "Deep obsidian and stepped charcoal surfaces with warm metallic hairlines and occasional high-contrast ivory editorial breaks.",
+      "imagery": "photo",
+      "feel": "After-hours flagship presence: obsidian dark surfaces, razor-sharp serif display, low-key dramatic photography, and deliberate restraint."
+    },
+    {
+      "id": "precision-mono",
+      "name": "Precision Mono",
+      "tone": "calm",
+      "trades": [
+        "auto-tuning",
+        "cybersecurity",
+        "diagnostics",
+        "smart-home",
+        "surveying",
+        "lab-testing",
+        "watchmaker",
+        "electronics-repair"
+      ],
+      "displayFontClass": "mono",
+      "exampleFontPairs": [
+        { "display": "JetBrains Mono", "body": "Public Sans" },
+        { "display": "IBM Plex Mono", "body": "Work Sans" },
+        { "display": "Space Mono", "body": "Source Sans 3" }
+      ],
+      "accentFamilies": ["cyan", "lime", "orange", "cobalt"],
+      "neutralTemperature": "dark",
+      "radius": "0",
+      "heroShapes": ["type-only", "asymmetric", "split"],
+      "surfaceRhythm": "Graphite and technical-paper surfaces with hairline grid borders, tabular data blocks, and one high-contrast instrument accent.",
+      "imagery": "mixed",
+      "feel": "Calibrated technical precision: monospace display labels, exposed hairline grids, and unmistakable engineering credibility."
+    }
+  ]
+}

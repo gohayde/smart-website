@@ -7,7 +7,7 @@ description: Phase 5. Mock and assets. The brief check runs first; Hadi approves
 Run every `node scripts/...` line from the project root; the scripts sit in the skill folder, or in `.smart-website/` once `install-hooks.mjs` has run. The rules in `skills/smart-website/SKILL.md` (ground rules, receipts, one owner per job) apply to every command.
 
 ## What it does
-1. Cuts 20 percent, collects real photos and the logo, sends missing images to Codex in one batch, and builds the Home mock with the reference beside it.
+1. Cuts 20 percent, collects real photos and the logo, sends missing images to Codex in one batch, and builds the Home mock (with the reference beside it in the reference lane).
 2. Runs the brief check on the copy first: Hadi never sees a mock whose copy failed it.
 3. Hadi approves the mock and the rhythm strip as pictures.
 
@@ -19,7 +19,7 @@ Run every `node scripts/...` line from the project root; the scripts sit in the 
 
 | Phase | Receipts (id: what makes it) |
 | --- | --- |
-| 5 | `mock-images` (council to Codex, one batch), `assets` (every card slot filled), `approval` (`done 5 --approved "<mock version>" --approved-quote "<his words>"`; hashes of the mocks, per-section side-by-side images in `private/sbs/` at 1440 and 390, rhythm strip). A changed section order or count voids the approval. |
+| 5 | `mock-images` (council to Codex, one batch), `assets` (every card slot filled), `brief-check-mock` (`R smart-website brief-check-mock --id brief-check-mock --exec "node scripts/check-brief.mjs --src content --stage mock" --writes private/brief-check-mock.json`), `approval` (handoff receipt: `R --begin smart-website approval --id approval`, record the answered `mock-approval` card with `cards.mjs record`, then `R smart-website approval --id approval --writes private/cards/mock-approval.json`). Then run `gate.mjs done 5 --approved "<mock version>" --approved-quote "<his words>"`, which hashes `private/mocks/` (1440 and 390 required in scratch lane), `private/sbs/` (reference lane: per-section side-by-side at 1440 and 390), and `private/rhythm-strip.png`. A changed section order or count voids the approval. |
 
 ## Sub-skill commands and who runs them
 | Step | Command | Who runs it |
@@ -40,5 +40,5 @@ Run `node scripts/gate.mjs check 5` first.
 0. **Cut first:** remove 20 percent of the planned elements and log it in `private/CUT-LOG.md`. Then make `private/rhythm-strip.png` (one coloured block per section, in order, at the real surface colours).
 1. Real client photos and logo first, listed in `private/ASSET-MANIFEST.json` (source, permission, alt text, focal point). **Every card in the section map gets a custom icon and image now** (each `cards` slot has a manifest row with a file); the Home build is blocked on missing slots. **Image generation is always handed to Codex through the council hand-off skill** (one batch, only for slots without a real photo); if the Codex seat is down, say so and ask Hadi once; do not generate images yourself.
 2. Mocks (`modules/design-mocks`) via council to Codex into `private/mocks/`: Home first (the default): reference lane 1 Home mock; from scratch 2 variants of Home. The other pages are not mocked now. In `/smart-website:pages`, after Home is approved, a page whose layout truly differs (service, About, Contact) gets its own mock (phone composition too) before it is built; the rest reuse the approved design, tokens and components; desktop-only reference: also phone (390) compositions for Home. Base lane: populated screenshots in `private/populated/` instead.
-3. Show Hadi the mocks as **images only** with the reference beside them, **section by section at 1440 and 390** (`modules/reference-clone/scripts/sbs.mjs`), plus the rhythm strip picture. GATE: explicit yes for the mocks and the rhythm strip. The approved mocks lock the section map.
+3. Show Hadi the mocks as **images only** at 1440 and 390 (in the reference lane, with the reference beside them **section by section at 1440 and 390** in `private/sbs/` via `modules/reference-clone/scripts/sbs.mjs`), plus the rhythm strip picture. GATE: explicit yes for the mocks and the rhythm strip. Record the `approval` handoff receipt (`--begin smart-website approval --id approval`, record the answered `mock-approval` card, finish with `--writes private/cards/mock-approval.json`). The approved mocks lock the section map.
 **Gate:** `node scripts/gate.mjs done 5 --approved "<mock version>" --approved-quote "<his words>"`.

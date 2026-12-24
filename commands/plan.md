@@ -26,7 +26,7 @@ Run every `node scripts/...` line from the project root; the scripts sit in the 
 | --- | --- | --- |
 | Sitemap, content, section map | `modules/sitemap-builder`, `modules/website-pass`, `references/content-json-prompt.md` (instructions, no Impeccable) | Claude |
 | Rhythm | `node scripts/check-cohesion.mjs rhythm` (receipt `rhythm`) | Claude |
-| Content completeness | `node scripts/check-content.mjs` (receipt `content-check`, writes `private/content-check.json`) | Claude |
+| Content completeness | `node scripts/check-content.mjs --src content` (receipt `content-check`, writes `private/content-check.json`) | Claude |
 No Impeccable command runs in this phase.
 
 ## Questions
@@ -42,7 +42,7 @@ Run `node scripts/gate.mjs check 4` first. No sitemap, no content and no section
 2. Write `SCOPE.md` from the brief (pages, backend, main action, goals, what is out).
 3. `modules/sitemap-builder` writes `SITEMAP.json` (Home, one page per service, About, Contact, privacy, 404). `modules/website-pass` writes `content/site.json` and `content/<slug>.json` for every page using the content JSON prompt in `references/content-json-prompt.md` (benefits first, structure chosen by niche, no styling, no emojis) and `references/copy-rules.md`. Service page: keyword H1, short intro, real sub-services, why choose us, areas served, `tel:` call link, local FAQs for real questions only; fewer than three verified 5-star reviews means no reviews section.
 4. **Mix our style onto the reference:** write `SECTION-MAP.json` (`{ "routes": { "<slug>": [ { "section_id", "component", "variant", "source": "reference|base|new", "mobile" } ] } }`). Keep the reference sections that fit, change layouts where the content needs it, add new sections for content the reference has no place for, and set mobile behaviour. Every sitemap section needs a row. Our colours, fonts and radius from `DESIGN.md` apply to all.
-5. **Cohesion files (`references/cohesion.md`):** write `RHYTHM.md` (one row per section, surfaces from `DESIGN.md`; run `node scripts/check-cohesion.mjs rhythm`), keep each section within the fluff budget (`elements` in the section-map row, max 4 without a reason), and sign off `private/REQUIRED-SECTIONS.md` (header, footer, reviews per `references/reviews-pattern.md`, FAQ, fees and hours, main action, any tool the brief asks for).
+5. **Cohesion files (`references/cohesion.md`):** write `RHYTHM.md` (one row per section, using ONLY surfaces defined in `DESIGN.md`; `SECTION-MAP.json` rows that specify `surface` must also use defined `DESIGN.md` surfaces; run `node scripts/check-cohesion.mjs rhythm`), keep each section within the fluff budget (`elements` in the section-map row, max 4 without a reason), and sign off `private/REQUIRED-SECTIONS.md` (header, footer, reviews per `references/reviews-pattern.md`, FAQ, fees and hours, main action, any tool the brief asks for).
 6. Summarise in one short message (facts, keyword, sitemap, section map highlights, fonts, backend, gaps) and ask "Ready to build?" Go (Recommended) / Change something.
 **Gate:** `node scripts/gate.mjs done 4` (checks every page has content and every section is mapped).
 

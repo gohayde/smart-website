@@ -12,15 +12,15 @@ const arg = (n, d) => { const i = process.argv.indexOf(n); return i > -1 && proc
 const jr = f => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 export const ROWS = [
   ['who', 'name', /\b(dr|mr|mrs|ms)\.?\s+\w+|\bmy name\b|\bi'?m\s+\w+|\bmeet\b|\bour (team|story|founder|owner)\b|\bfounded by\b|\bowner\b/i], ['who', 'credentials', /\b(d\.?c\.?|phd|licen[sc]ed|certified|degree|diploma|graduat\w+|doctor of|qualified|fellow\w*|accredited|apprentice\w*|insured|bonded)\b/i, 'reg'],
-  ['who', 'years', /\b\d+\+?\s*years?\b|\bsince\s+(19|20)\d\d/i], ['who', 'story', /\b(my story|about me|why i|i started|career|journey|background|trained)\b/i],
+  ['who', 'years', /\b\d+\+?[\s-]*years?\b|\bsince\s+(19|20)\d\d/i], ['who', 'story', /\b(my story|about me|why i|i started|career|journey|background|trained)\b/i],
   ['who', 'photo', /portrait|headshot|photo of|team photo|our team|about[-_]?(me|us)?[-\w]*\.(jpe?g|png|webp|avif)/i], ['who', 'different', /\b(different|unlike|what makes|approach|philosophy|i believe|my method)\b/i],
   ['what', 'services', /\b(services?|treatments?|conditions?|we treat|i treat|what we do)\b/i], ['what', 'visit', /\b(what to expect|your visit|first (visit|appointment|session)|during (the|your) (visit|session)|how it works)\b/i],
-  ['what', 'for-whom', /\b(who (it'?s|is it) for|suitable for|ideal for|if you (have|suffer|are)|patients? (like|who))\b/i], ['what', 'duration', /\b\d+\s*(min(ute)?s?|hours?)\b/i],
-  ['what', 'cost', /\b(aed|usd|dhs?|\$|€|£)\s*\d|\d+\s*(aed|dhs?)\b|\b(fees?|price|pricing|cost)\b/i], ['what', 'bring', /\b(what to bring|bring (your|any|a)|please bring|wear)\b/i],
+  ['what', 'for-whom', /\b(who (it'?s|is it) for|suitable for|ideal for|if you (have|suffer|are)|patients? (like|who))\b/i], ['what', 'duration', /\b\d+[\s-]*(min(ute)?s?|hours?)\b/i],
+  ['what', 'cost', /\b(aed|usd|dhs?|\$|€|£)\s*\d|\d+\s*(aed|dhs?)\b|\b(fees?|price|pricing|cost)\b/i], ['what', 'bring', /\b(what to bring|bring (your|any|a)|please bring|wear|what to (have )?ready|before (our|your) visit|before we arrive|have ready|clear [a-z -]{0,25}access)\b/i],
   ['proof', 'reviews', /\b(reviews?|testimonials?|patients say|what (people|clients|patients) say)\b/i], ['proof', 'rating', /\b\d(\.\d)?\s*(\/\s*5|stars?)\b|\brated\b/i], ['proof', 'associations', /\b(member of|association|society|board|accredited|affiliat\w+|registered with)\b/i],
   ['reach', 'cta', ctaRe()], ['reach', 'phone', /\+?\d[\d\s().-]{7,}\d/], ['reach', 'whatsapp', /whatsapp|wa\.me/i], ['reach', 'hours', /\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*\b[^.\n]{0,30}\d|\bopening hours\b|\bhours\b/i],
   ['reach', 'response-time', /\b(reply|respond|response|get back to you|within \d+)\b/i], ['reach', 'parking-arrival', /\b(parking|park\b|how to (get|find|arrive)|entrance|reception|lift|floor|valet|metro)\b/i],
-  ['where', 'address', /\b(street|st\.|road|rd\.|tower|building|floor|suite|plaza|avenue|boulevard|district)\b/i], ['where', 'map', /google\.com\/maps|maps\.app|goo\.gl\/maps|<iframe/i], ['where', 'directions', /\bdirections?\b|get directions/i],
+  ['where', 'address', /\b(street|st\.|road|rd\.|tower|building|floor|suite|plaza|avenue|boulevard|district)\b/i], ['where', 'map', /google\.[a-z]{2,}(?:\.[a-z]{2,})?\/maps|maps\.google\.[a-z]{2,}(?:\.[a-z]{2,})?|maps\.app|goo\.gl\/maps|<iframe/i], ['where', 'directions', /\bdirections?\b|get directions/i],
   ['where', 'landmarks', /\b(near|next to|opposite|behind|close to|minutes from|metro|mall|landmark)\b/i], ['where', 'area-served', areaRe()],
   ['questions', 'faq', /\b(faq|frequently asked|common questions|questions)\b/i], ['questions', 'payment', /\b(payment|we accept|pay (by|with|in)|visa|mastercard|cash|apple pay|card)\b/i], ['questions', 'insurance', /\binsurance\b/i, 'reg'], ['questions', 'first-visit-steps', /\b(first (visit|appointment|session)|step 1|step one|what happens)\b/i],
   ['legal', 'privacy', /\bprivacy\b/i], ['legal', 'terms', /\bterms\b/i], ['legal', 'regulator', /\b(dha|doh|haad|mohap|gmc|ahpra|board|regulat\w+|licen[sc]e (no|number)|disclaimer|permit)\b/i, 'reg'],
@@ -30,9 +30,12 @@ function ctaRe() { try { const m = readFileSync('private/REQUIRED-SECTIONS.md', 
 // Where the business works: the client's own city and areas (docs/claims-vocab.json "places", or SCOPE.md "City:"), plus the general wording. No city is built in.
 function areaRe() { const extra = []; try { const m = readFileSync('SCOPE.md', 'utf8').match(/^\s*(?:city|area served|areas)\s*:\s*(.+)$/im); if (m) extra.push(...m[1].split(/[,/]/).map(x => x.trim()).filter(Boolean)); } catch {} try { extra.push(...(JSON.parse(readFileSync('docs/claims-vocab.json', 'utf8')).places || [])); } catch {} const esc = x => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return new RegExp('\\b(serving|we serve|areas? (we )?serve\\w*|based in|located in|across|neighbou?rhoods?' + extra.map(x => '|' + esc(x)).join('') + ')\\b', 'i'); }
 const ORDER = { what: 0, trust: 1, cost: 2, book: 3 };
-const src = arg('--src', existsSync('dist') ? 'dist' : 'content'); const out = arg('--out', 'private/content-check.json');
-const texts = [...sourceTexts('content'), ...(src === 'dist' ? sourceTexts('dist') : [])]; const corpus = texts.map(t => t.text).join('\n');
+const src = arg('--src', existsSync('dist') ? 'dist' : 'content');
+const out = arg('--out', src === 'content' ? 'private/content-check.json' : `private/content-check-${src.replace(/[^a-z0-9]+/gi, '-')}.json`);
+const built = src !== 'content' ? sourceTexts(src) : [];
+const texts = src === 'content' ? sourceTexts('content') : [...sourceTexts('content'), ...built]; const corpus = texts.map(t => t.text).join('\n');
 const na = jr('private/content-na.json') || {}; const rows = []; const problems = [];
+if (src !== 'content' && !built.length) problems.push(`no built HTML pages found in ${src}`);
 for (const [grp, id, re, scope] of ROWS) { const key = `${grp}/${id}`; if (na[key] || na[id]) rows.push({ row: key, status: 'not applicable', reason: na[key] || na[id] }); else if (re.test(corpus)) rows.push({ row: key, status: 'found' }); else if (scope === 'reg' && !isHealthTrade()) rows.push({ row: key, status: 'not applicable', reason: 'only a regulated or health trade needs this row (SCOPE.md Trade: line); no card' }); else { rows.push({ row: key, status: 'missing' }); problems.push(`missing: ${key}. One card: "the client has not told us this; leave it out or ask?"`); } }
 const sm = jr('SECTION-MAP.json');
 if (sm && sm.routes) for (const [slug, list] of Object.entries(sm.routes)) {

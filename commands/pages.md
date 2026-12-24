@@ -7,8 +7,8 @@ description: After Hadi approves Home with the client's feedback in hand: build 
 Run every `node scripts/...` line from the project root; the scripts sit in the skill folder, or in `.smart-website/` once `install-hooks.mjs` has run. The rules in `skills/smart-website/SKILL.md` (ground rules, receipts, one owner per job) apply to every command.
 
 ## What it does
-1. Opens the rest of the site (`gate.mjs pages-open` writes `Scope: full` and reopens gates 4, 6, 7, 8 and 9 for the NEW pages only (gate 5, the Home mocks, stays closed: the other pages reuse the approved design); Home receipts stay valid).
-2. Builds each remaining page from the extract output: same design, structure, tokens and components. Inner pages never get their own redesign and never run the pass.
+1. Opens the rest of the site (`gate.mjs pages-open` writes `Scope: full` and reopens gates 4, 6, 7, 8 and 9 for the NEW pages only; gate 5, the Home mocks, stays closed: the other pages reuse the approved design; Home's `:pass` is recorded complete by `private/pass/decisions-check.json` (`ok: true`) and Home receipts stay valid).
+2. Builds each remaining page from the extract output: same design, structure, tokens and components. Inner pages never get their own redesign and never run the pass; gates 6-9 for the new pages do not re-demand the nine `:pass` receipts or their order, but still require `private/pass/decisions-check.json` (`ok: true`).
 3. Every page passes plan, score, finish and the link and brief checks before handoff.
 
 ## The gate it opens

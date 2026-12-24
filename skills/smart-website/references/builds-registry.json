@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "note": "Skill-level registry of earlier builds used by scripts/check-distinct.mjs so no new project reuses an earlier site's look. New projects append to their own docs/previous-looks.json; add shipped projects here in future skill releases.",
+  "builds": [
+    {
+      "project": "dr-ranen-rambrij",
+      "trade": "chiropractor",
+      "archetype": "clinical-calm",
+      "tone": "calm",
+      "displayFont": "Instrument Serif",
+      "bodyFont": "DM Sans",
+      "displayFontClass": "serif",
+      "accentHex": "#C8432A",
+      "accentHue": 10,
+      "accentFamily": "coral",
+      "primarySurfaceHex": "#0F3A41",
+      "neutralTemperature": "cool",
+      "radius": "0",
+      "heroShape": "split"
+    },
+    {
+      "project": "northside-roofing-v1",
+      "trade": "roofing",
+      "archetype": "editorial-warm",
+      "tone": "calm",
+      "displayFont": "Fraunces",
+      "bodyFont": "Source Sans 3",
+      "displayFontClass": "serif",
+      "accentHex": "#B54A28",
+      "accentHue": 14,
+      "accentFamily": "terracotta",
+      "primarySurfaceHex": "#192024",
+      "neutralTemperature": "warm",
+      "radius": "small",
+      "heroShape": "split"
+    }
+  ]
+}

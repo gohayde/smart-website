@@ -2,13 +2,13 @@
 
 Read before phases 3, 5, 6 and 7. Every GoHayde site must meet these. They come from Hadi's notes on agency courses and videos.
 
-## What "premium" means
+## What "premium" means (calm and loud alike)
 - Strong visual hierarchy: one clear focus per screen.
 - Consistent typography: two fonts, one type scale, no stray browser defaults.
-- Real imagery: the client's own photos, or generated images that look real and specific. No generic stock.
-- Generous whitespace.
-- Colors that support the brand's message.
-- Intuitive navigation: a visitor finds booking or contact in one tap.
+- Specific imagery: real client photos, OR for brand-led loud trades (`electric-loud`, `bright-playful`), a cohesive mascot + custom illustrated icon set and hero illustration. Never generic stock or mixed clip-art.
+- Deliberate pacing: generous whitespace for calm archetypes (`clinical-calm`, `editorial-warm`, `modern-minimal`, `luxury-dark`), OR bold full-colour section rhythm with disciplined padding steps for loud archetypes (`electric-loud`, `industrial-bold`, `bright-playful`).
+- Colors that support the brand's message and trade — never recycled from the last project.
+- Intuitive navigation: a visitor finds booking, quote or phone call in one tap.
 - Contact info and testimonials prominent, to build trust.
 - Responsive on every screen size.
 - Loads fast (Lighthouse mobile performance 90+).

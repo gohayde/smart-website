@@ -9,7 +9,7 @@ Run every `node scripts/...` line from the project root; the scripts sit in the 
 ## What it does
 1. Measures Home with the audit script, runs detect and critique, scores the rubric with evidence, and fixes the three biggest gaps per round.
 2. Never prints findings as a report: each finding that needs a taste decision becomes its own card, in order of impact; bugs and failed checks are just fixed and logged in one line.
-3. Gate 7 closes only after `/smart-website:pass` has also run (its receipts and decisions are part of gate 7).
+3. Gate 7 closes only after `/smart-website:pass` has also run (its receipts and decisions are part of gate 7). After `/smart-website:pages` opens the site, the nine `:pass` receipts of Home are not asked for again; only the recorded `private/pass/decisions-check.json` (ok) is kept.
 
 ## The gate it opens
 `node scripts/gate.mjs done 7` after `/smart-website:pass`. Needs per round: `detect-N`, `audit-page-N`, `critique-N`, `score-N`, `check-rhythm-N`, `check-buttons-N`, `lint-tokens-N`, `check-links-N`; before the pass: `impeccable-critique-prepass`, `impeccable-detect-prepass`, `impeccable-audit-prepass`, `brief-check-prepass`.
@@ -38,7 +38,7 @@ Every question is ONE button card (2 to 4 options, my pick first and marked (Rec
 
 ## Procedure
 Run `node scripts/gate.mjs done 6` right after the build passes (that is `/smart-website:home`), then `node scripts/gate.mjs check 7`; finish with `done 7` after the exit rules pass AND `/smart-website:pass` has run.
-Read `references/scoring-rubric.md`. Each round:
+Read `references/scoring-rubric.md` and `private/LOOK.json` (`tone`: `calm` or `loud`) so every dimension is judged against the matching tone bar (never penalise `electric-loud`, `industrial-bold` or `bright-playful` sites for saturated full-colour sections, heavy condensed caps, or illustrated icons). Each round:
 1. Run `node scripts/audit-page.mjs --urls <every route> --shots --states --sections --out private/audit-N` (screenshots for the first url, Floor checks for all). It captures 1440, 820 and 390 (first screen, scroll checkpoints, full page, flash-at-load) and measures banned or default fonts, contrast, overflow, tap targets, hidden content, reduced motion, console errors, keyboard focus, a real call to action above the fold and anti-slop signals. Score the rubric on Home (once `/smart-website:pages` has run, also one service page and Contact); any Floor failure on any route in scope blocks exit. Distinction on Home must be 8 or more (see rubric).
 2. Compare with the target **section by section** (`sbs.mjs`, build crops from `private/audit-N/sections/`, at 1440 and 390): alignment, gap between heading and content, card size, image crop. Add the five Cohesion scores (`references/scoring-rubric.md`), threshold 8 each. Pixel diff only for regions that must match and for regressions.
 3. Score every dimension with evidence, and run the Floor checks. Write `private/score-N.md`.
